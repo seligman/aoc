@@ -16,16 +16,6 @@ def calc(log, values, mode):
     else:
         x = [x[0] for x in counts[:3]]
     return x[0] * x[1] * x[2]
-    return ", ".join([f"{x[0]}" for x in counts[-3:]])
-    # TODO: Delete or use these
-    # from parsers import get_ints, get_floats
-    # from grid import Grid, Point
-    # grid = Grid.from_text(values)
-    # from program import Program
-    # program = Program(values)
-
-    # TODO
-    return 0
 
 def test(log):
     values = log.decode_values("""
@@ -54,7 +44,7 @@ def test(log):
     """)
 
     log.test(calc(log, values, 1), '186276')
-    log.test(calc(log, values, 2), 'TODO')
+    log.test(calc(log, values, 2), '193050')
 
 def run(log, values):
     log("Part 1")
