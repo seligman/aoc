@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Advent of Code 2026</title>
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
+<main>
+<article class="day-desc"><h2>--- Day 2: Fulminating Farmland ---</h2><p>You ride the train to its first stop: a large farm surrounded by fields. The Elves explain that you're not actually here for anything the farm grows; apparently, this farm also collects <em>thunder</em> from passing storms. This explains the surprisingly rumbly crates being loaded onto the train.</p>
+<p>In an attempt to distance yourself from the noise, you take a walk and explore some of the farm. After a few minutes, you come across some Elves tinkering with an interesting-looking <em>robot</em>.</p>
+<p>From a brief conversation, you learn that the robot's job is to follow a long series of colorful <em>waypoints</em>, automatically watering, fertilizing, and weeding as it travels. The Elves are trying to figure out <em>how far</em> the robot's current program will take it.</p>
+<p>The waypoints appear in a repeating pattern of six colors: <em>red</em> (<code>r</code>), <em>orange</em> (<code>o</code>), <em>yellow</em> (<code>y</code>), <em>green</em> (<code>g</code>), <em>blue</em> (<code>b</code>), and <em>violet</em> (<code>v</code>). The robot starts at a <em>red</em> waypoint. So, the first few waypoints look like this:</p>
+<pre><code>roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv...</code></pre>
+<p>The robot has a <em>program</em> (your puzzle input) which tells it which color of waypoint to go to next. The robot always goes to the very next waypoint of the indicated color. So, if the robot were at a <em>red</em> waypoint, an instruction of <code>o</code> would cause it to travel a distance of <code>1</code> (to the waypoint directly in front of it), while an instruction of <code>r</code> would cause it to travel a distance of <code>6</code> before it found the next <em>red</em> waypoint.</p>
+<p>For example, using <code>^</code> to mark the robot's current position, suppose the robot had a program of <code>obbvb</code>:</p>
+<pre><code>roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+^ initial robot position
+
+roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+ ^ robot travels distance 1 to next orange waypoint
+
+roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+    ^ robot travels distance 3 to next blue waypoint
+
+roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+          ^ robot travels distance 6 to next blue waypoint
+
+roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+           ^ robot travels distance 1 to next violet waypoint
+
+roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv
+                ^ robot travels distance 5 to next blue waypoint
+</code></pre>
+<p>After these instructions, the robot has traveled a total distance of <code><em>16</em></code>.</p>
+<p>Here are a few more examples:</p>
+<ul>
+<li>A robot with program <code>roygbv</code> would travel a total distance of <code><em>11</em></code>.</li>
+<li>A robot with program <code>vbgyor</code> would travel a total distance of <code><em>30</em></code>.</li>
+<li>A robot with program <span title="For some reason, this turns out to be a very bouncy robot."><code>vvvvvv</code></span> would travel a total distance of <code><em>35</em></code>.</li>
+</ul>
+<p>However, the robot's actual program is much longer. <em>Starting at a red waypoint, what distance would the program cause the robot to travel?</em></p>
+</article>
+<p>Your puzzle answer was <code>3856</code>.</p><article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>Unfortunately, you've confirmed the Elves' suspicions: this program simply <em>won't take the robot far enough</em>.</p>
+<p>The Elves would just give the robot a longer program, but some of the keys on their keyboard are broken, so they can't type the letters they need. The only thing they can do is <em>rearrange the colors in the existing program</em>.</p>
+<p>However, they do know a trick for making the robot travel long distances. Whenever the robot is about to move, it should always get the instruction that would <em>cause it to move the furthest</em>. So, if the robot is at an <em>orange</em> waypoint, it would be best if the robot's next instruction were <code>o</code> (for distance 6); if there aren't any <code>o</code> instructions left, the next-best instruction would be <code>r</code> (for distance 5), and so on.</p>
+<p>So, your job is to rearrange the colors in the robot's program so that each color causes the robot to move as far as possible. For example, suppose the robot had an initial program of <code>rybryb</code>:</p>
+<ul>
+<li>The robot starts at a <em>red</em> waypoint.</li>
+<li>The first instruction in the rearranged program could be <code>r</code> (distance 6), <code>y</code> (distance 2), or <code>b</code> (distance 4), so the first instruction should be <code>r</code>.</li>
+<li>The next instruction could again be <code>r</code> (distance 6), <code>y</code> (distance 2), or <code>b</code> (distance 4), so the next instruction should be <code>r</code>.</li>
+<li>Next, there are no more <code>r</code> instructions left to use; the options are <code>y</code> (distance 2) or <code>b</code> (distance 4). So, the next instruction should be <code>b</code>.</li>
+<li>Now, the options are <code>b</code> (distance 6) or <code>y</code> (distance 4), so the next instruction should again be <code>b</code>.</li>
+<li>Finally, the only instructions left are all <code>y</code>, so the last two instructions will both be <code>y</code> (distance 4, then distance 6).</li>
+</ul>
+<p>So, the program <code>rybryb</code> could be rearranged into <code>rrbbyy</code>, giving a total distance of <code><em>32</em></code>.</p>
+<p>Here are a few more examples:</p>
+<ul>
+<li>The program <code>vrvbvg</code> could be rearranged into <code>rvvvbg</code>, a total distance of <code><em>33</em></code>.</li>
+<li>The program <code>groovyyoyo</code> could be rearranged for a total distance of <code><em>55</em></code>.</li>
+<li>The program <code>roygbvroygbvroygbv</code> could be rearranged for a total distance of <code><em>103</em></code>.</li>
+</ul>
+<p>Use the Elves' trick to rearrange the instructions in the program. Starting at a red waypoint, <em>what distance would the rearranged program cause the robot to travel?</em></p>
+</article>
+<p>Your puzzle answer was <code>6415</code>.</p><p class="day-success">Both parts of this puzzle are complete! They provide two gold stars: **</p>
+<p>At this point, you should <a href="/2026">return to your Advent calendar</a> and try another puzzle.</p>
+<p>If you still want to see it, you can <a href="2/input" target="_blank">get your puzzle input</a>.</p>
+<p>You can also <span class="share">[Share<span class="share-content">on
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+%22Fulminating+Farmland%22+%2D+Day+2+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F2" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+%22Fulminating+Farmland%22+%2D+Day+2+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F2&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+%22Fulminating+Farmland%22+%2D+Day+2+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F2';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+></span>]</span> this puzzle.</p>
+</main></body></html>
