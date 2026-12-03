@@ -244,7 +244,17 @@ def gen_comment(for_sharing=False):
 
 @opt("Launch website", group="Advent of Code")
 def launch():
-    import webbrowser
+    # def open_link(url):
+    #     import webbrowser
+    #     webbrowser.open(url, 2)
+    def open_link(url):
+        if sys.platform == 'darwin':
+            subprocess.check_call(["open", "-a", "Firefox", url])
+        elif os.name == 'nt':
+            subprocess.check_call([r"C:\Program Files\Mozilla Firefox\firefox.exe", "-new-tab", url])
+        else:
+            raise Exception()
+
     urls = [
         "https://www.reddit.com/r/adventofcode/",
         "https://adventofcode.com/" + YEAR_NUMBER,
@@ -252,7 +262,7 @@ def launch():
 
     for url in urls:
         print("Launch: " + url)
-        webbrowser.open(url, 2)
+        open_link(url)
 
     if os.environ.get("TERM_PROGRAM", "") == "vscode":
         print("Already running inside of VS Code")
