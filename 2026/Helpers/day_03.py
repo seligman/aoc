@@ -3,33 +3,35 @@
 DAY_NUM = 3
 DAY_DESC = 'Day 3: Foggy Forest'
 
+import itertools
+
 def calc(log, values, mode):
     from grid import Grid, Point
     grid = Grid.from_text(values)
 
+    blocks = []
+    for x in grid.x_range():
+        for y in grid.y_range():
+            if grid[x, y] == '#':
+                blocks.append(Point(x, y))
+    has_block = set(blocks)
+
     ret = 0
 
     if mode == 1:
-        for x in grid.x_range():
-            for y in grid.y_range():
-                if grid[x, y] == "#":
-                    off = 1
-                    while x + off < grid.width() and y + off < grid.height():
-                        if grid[x, y+off] == '#' and grid[x+off, y] == '#' and grid[x+off, y+off] == '#':
-                            ret += 1
-                        off += 1
+        test_pts = lambda pt1, pt2: pt1.y == pt2.y and pt2.x > pt1.x
     else:
-        for x in grid.x_range():
-            for y in grid.y_range():
-                if grid[x, y] == "#":
-                    for off_x in range(1, grid.width() - x):
-                        for off_y in range(0, grid.height() - y):
-                            if off_x + off_y >= 1:
-                                ptx1, pty1 = x + off_x, y + off_y
-                                ptx2, pty2 = ptx1 - off_y, pty1 + off_x
-                                ptx3, pty3 = ptx2 - off_x, pty2 - off_y
-                                if grid[ptx1, pty1] == '#' and grid[ptx2, pty2] == '#' and grid[ptx3, pty3] == '#':
-                                    ret += 1
+        test_pts = lambda pt1, pt2: pt1.y >= pt2.y and pt2.x > pt1.x
+
+    for pt1, pt2 in itertools.combinations(blocks, 2):
+        if test_pts(pt1, pt2):
+            offset = Point(pt2.x - pt1.x, pt2.y - pt1.y)
+
+            pt3 = Point(pt2.x - offset.y, pt2.y + offset.x)
+            pt4 = Point(pt3.x - offset.x, pt3.y - offset.y)
+
+            if pt3 in has_block and pt4 in has_block:
+                ret += 1
 
     return ret
 
