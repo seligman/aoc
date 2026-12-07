@@ -3,92 +3,99 @@
 DAY_NUM = 7
 DAY_DESC = 'Day 7: Lava Flows'
 
-from collections import defaultdict
-from fractions import Fraction
-import re
+class HashableDict(dict):
+    def __init__(self, value):
+        self.values = tuple(value.items()) + tuple(value.values())
+    def __hash__(self):
+        return self.values.__hash__()
 
 def calc(log, values, mode):
-    target = 'SHOVEL' if mode == 1 else 'X'
-    equations = []
-    by_name = defaultdict(list)
+    import re
+    from collections import defaultdict
+    from math import gcd
 
-    def add_equation(terms, x=0, y=0):
-        row = defaultdict(int)
-        for name, coefficient in terms:
-            row[name] += coefficient
+    target = "SHOVEL" if mode == 1 else "X"
+    equations = {}
+    name_to_equations = defaultdict(set)
 
-        for name, coefficient in row.items():
-            if coefficient != 0:
-                row[name] = coefficient
+    _last_id = 0
+    def add(equation, x=0, y=0):
+        nonlocal _last_id
+        _last_id += 1
+        equation = {key: value for key, value in equation.items() if value}
+        if "x" not in equation:
+            equation["x"] = int(x)
+            equation["y"] = int(y)
 
-        index = len(equations)
-        equations.append((row, x, y))
-        for name in row:
-            by_name[name].append(index)
+        equations[_last_id] = equation
+        for key in equation:
+            name_to_equations[key].add(_last_id)
 
+    def remove(rule_id):
+        equation = equations.pop(rule_id)
+        for key in equation:
+            name_to_equations[key].remove(rule_id)
+        return equation
+
+    def show(log, equation):
+        keys = sorted(equation)
+        temp = []
+        for key in keys:
+            if key not in {"x", "y"}:
+                temp.append(f"{equation[key]} * {key}")
+        temp = " + ".join(temp) + f" = ({equation['x']}, {equation['y']})"
+        log(temp)
+
+    # Create all of the equations
     for line in values:
-        if m := re.compile(r'([A-Z]+) is at ([+-]?\d+),([+-]?\d+)').fullmatch(line):
+        if m := re.search(r"^([A-Z]+) is at ([+-]?\d+),([+-]?\d+)$", line):
             name, x, y = m.groups()
-            add_equation([(name, 1)], int(x), int(y))
-        elif m := re.compile(r'([A-Z]+) is ([+-]\d+),([+-]\d+) from ([A-Z]+)').fullmatch(line):
+            terms = [(name, 1)]
+        elif m := re.search(r"^([A-Z]+) is ([+-]\d+),([+-]\d+) from ([A-Z]+)$", line):
             name, x, y, other = m.groups()
-            add_equation([(name, 1), (other, -1)], int(x), int(y))
-        elif m := re.compile(r'([A-Z]+) is between ([A-Z]+) and ([A-Z]+)').fullmatch(line):
+            terms = [(name, 1), (other, -1)]
+        elif m := re.search(r"^([A-Z]+) is between ([A-Z]+) and ([A-Z]+)$", line):
             name, a, b = m.groups()
-            add_equation([(name, 2), (a, -1), (b, -1)])
+            x, y = 0, 0
+            terms = [(name, 2), (a, -1), (b, -1)]
+        else:
+            raise Exception(f"Line issue: {line}")
 
-    names = {target}
-    pending = [target]
-    relevant = set()
+        equation = defaultdict(int)
+        for name, value in terms:
+            equation[name] += value
+        add(equation, x, y)
 
-    while pending:
-        name = pending.pop()
-        for index in by_name[name]:
-            if index in relevant:
-                continue
-            relevant.add(index)
-            for other in equations[index][0]:
-                if other not in names:
-                    names.add(other)
-                    pending.append(other)
+    # Keep solving till target is just one equation
+    while len(name_to_equations[target]) > 0:
+        # Find the simplest equation containing the target
+        equation_id = min(name_to_equations[target], key=lambda i: (len(equations[i]), i))
 
-    order = {}
-    for i, name in enumerate(sorted(names, key=lambda name: (name == target, len(by_name[name]), name))):
-        order[name] = i
+        # If the target equation only contains a value, we're done
+        equation = equations[equation_id]
+        if len(equation) == 3:
+            div = equation[target]
+            return f"{equation['x'] // div},{equation['y'] // div}"
 
-    pivots = {}
-    for index in sorted(relevant, key=lambda i: (len(equations[i][0]), i)):
-        original, x, y = equations[index]
-        row = original.copy()
-        x, y = Fraction(x), Fraction(y)
+        # Pick a variable to eliminate, trying simpler ones first
+        name = min((key for key in equation if key != target), key=lambda key: (len(name_to_equations[key]), key))
 
-        while row:
-            pivot = min(row, key=order.__getitem__)
-            factor = row.pop(pivot)
+        # Find the smallest equation to eliminate it with
+        j = min(name_to_equations[name], key=lambda j: (j == equation_id, target in equations[j], len(equations[j]), j))
+        other = remove(j)
 
-            if pivot not in pivots:
-                pivots[pivot] = (
-                    {name: Fraction(value) / factor
-                     for name, value in row.items()},
-                    x / factor,
-                    y / factor,
-                )
-                break
+        # Eliminate the variable from all equations referencing it
+        for k in list(name_to_equations[name]):
+            equation = remove(k)
+            a, b = other[name], equation[name]
+            # Manage the size of the multipliers
+            g = gcd(a, b)
+            a, b = a // g, b // g
+            equation = {key: a * equation.get(key, 0) - b * other.get(key, 0) for key in equation.keys() | other.keys()}
+            # show(log, equation)
+            add(equation)
 
-            rest, px, py = pivots[pivot]
-            x -= factor * px
-            y -= factor * py
-
-            for name, coefficient in rest.items():
-                value = row.get(name, 0) - factor * coefficient
-                if value:
-                    row[name] = value
-                else:
-                    row.pop(name, None)
-
-    rest, x, y = pivots[target]
-
-    return f'{x},{y}'
+    raise Exception(f"Unable to solve {target}!")
 
 def test(log):
     values = log.decode_values("""
