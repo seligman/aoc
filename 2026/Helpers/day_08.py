@@ -23,14 +23,13 @@ def calc(log, values, mode):
 
         # - Each step N appends N characters to the string.
         # - This means the number of characters added to the seed follows
-        #   a triangular number patter (1, 3, 6, 10, 15, ...)
+        #   a triangular number pattern (1, 3, 6, 10, 15, ...)
         # - So, use the inverse triangular number formula to determine
         #   which step appended the character we're after
         # - Find the character's offset within the step's block
         # - The block is reversed, calculate the position the character
         #   was in the non reversed string
         # - Rinse and repeat for each character
-
 
         while i >= len(seed):
             x = i - len(seed)
