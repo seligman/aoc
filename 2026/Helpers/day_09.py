@@ -22,40 +22,60 @@ def calc(log, values, mode):
         else:
             return cell
 
-    while True:
-        changed = False
-        for x in grid.x_range():
-            for y in grid.y_range():
-                if grid[x, y] == ".":
-                    other = to_str(grid[x, y - 1]) + to_str(grid[x + 1, y]) + to_str(grid[x, y + 1]) + to_str(grid[x - 1, y])
-                    temp = False
-                    top = to_str(grid[x, y - 1]) in "|F7"
-                    top_block = to_str(grid[x, y - 1]) in "#LJ-"
-                    bottom = to_str(grid[x, y + 1]) in "|LJ"
-                    bottom_block = to_str(grid[x, y + 1]) in "#F7-"
-                    left = to_str(grid[x - 1, y]) in "-FL"
-                    left_block = to_str(grid[x - 1, y]) in "#|J7"
-                    right = to_str(grid[x + 1, y]) in "-J7"
-                    right_block = to_str(grid[x + 1, y]) in "#|FL"
+    shapes = {
+        frozenset("TB"): "|",
+        frozenset("LR"): "-",
+        frozenset("TL"): "J",
+        frozenset("TR"): "L",
+        frozenset("BR"): "F",
+        frozenset("BL"): "7",
+    }
 
-                    if top and bottom: grid[x, y] = "|"
-                    elif left and right: grid[x, y] = "-"
-                    elif left and top: grid[x, y] = "J"
-                    elif right and top: grid[x, y] = "L"
-                    elif right and bottom: grid[x, y] = "F"
-                    elif left and bottom: grid[x, y] = "7"
-                    elif left_block and right_block: grid[x, y] = "|"
-                    elif top_block and bottom_block: grid[x, y] = "-"
-                    elif right_block and bottom_block: grid[x, y] = "J"
-                    elif left_block and bottom_block: grid[x, y] = "L"
-                    elif left_block and top_block: grid[x, y] = "F"
-                    elif right_block and top_block: grid[x, y] = "7"
-                    else:
-                        temp = True
-                    if not temp:
-                        changed = True
-        if not changed:
+    neighbors = [
+        ("T",  0, -1, "|F7"),
+        ("B",  0,  1, "|LJ"),
+        ("L", -1,  0, "-FL"),
+        ("R",  1,  0, "-J7"),
+    ]
+
+    directions = frozenset("TBLR")
+
+    possible = []
+    for x in grid.x_range():
+        for y in grid.y_range():
+            if grid[x, y] == ".":
+                possible.append((x, y))
+
+
+    while True:
+        next_possible = []
+
+        for x, y in possible:
+            required = set()
+            blocked = set()
+
+            for d, dx, dy, connects in neighbors:
+                c = to_str(grid[x + dx, y + dy])
+                if c in connects:
+                    required.add(d)
+                elif c != ".":
+                    blocked.add(d)
+
+            temp = False
+
+            if len(required) == 2:
+                grid[x, y] = shapes[frozenset(required)]
+            elif len(blocked) == 2:
+                grid[x, y] = shapes[directions - blocked]
+            else:
+                temp = True
+
+            if temp:
+                next_possible.append((x, y))
+
+        if len(next_possible) == len(possible):
             break
+        possible = next_possible
 
     if mode == 2:
         from collections import deque
