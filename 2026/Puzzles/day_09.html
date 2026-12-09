@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Advent of Code 2026</title>
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
+<main>
+<article class="day-desc"><h2>--- Day 9: Peaceful Parlor ---</h2><p>The Elves don't actually need a shipment of anything from this <a href="https://en.wikipedia.org/wiki/Ice_cream_parlor" target="_blank">ice cream parlor</a>. They just wanted to stop for <em>ice cream</em>.</p>
+<p>You all head inside and start to order when the staff there politely inform you that their <a href="https://en.wikipedia.org/wiki/Soft_serve" target="_blank">soft serve machine</a> is currently broken. Seeing the look of dismay on the Elves' faces, you sigh and ask for a screwdriver.</p>
+<p>The inside of the machine is a tangled mess of wires. You locate the <a href="https://en.wikipedia.org/wiki/Printed_circuit_board" target="_blank">mainboard</a> and discover that something has damaged most of the traces! The side with all the components seems fine, so you make a quick sketch of the damaged side (your puzzle input).</p>
+<p>The mainboard uses an unusual design; everything is aligned to a grid. Each position on the grid contains one of the following tiles:</p>
+<ul>
+<li><code>#</code> is an <em>obstruction</em>; no traces can pass through this tile.</li>
+<li><code>.</code> is a <em>damaged trace</em>. A trace clearly was supposed to be here, but you can't tell what shape it needs to be.</li>
+<li><code>|</code> is a <em>vertical trace</em>. It connects to the tiles above and below it.</li>
+<li><code>-</code> is a <em>horizontal trace</em>. It connects to its left and right.</li>
+<li>The last four types of tiles are all <em>corner-shaped traces</em>:
+<ul>
+<li><code>F</code> connects to the tile <em>below</em> it and the tile to the <em>right</em>.</li>
+<li><code>7</code> connects to the tile <em>below</em> it and the tile to the <em>left</em>.</li>
+<li><code>L</code> connects to the tile <em>above</em> it and the tile to the <em>right</em>.</li>
+<li><code>J</code> connects to the tile <em>above</em> it and the tile to the <em>left</em>.</li>
+</ul></li>
+</ul>
+<p>Every tile on this side of the mainboard is supposed to be either an obstruction or a trace; you just need to figure out what the damaged traces are supposed to be. Fortunately, if you can figure out the traces, the ice cream parlor <span title="The parlor doubles as a makerspace.">has a PCB printer</span> you can use to make a replacement mainboard.</p>
+<p>You aren't sure why, but on this side of the mainboard, traces always seem to connect in <em>exactly two directions</em>. (There are no T-shaped junctions, for example.) With that knowledge, you should be able to work out what some of the damaged traces must be!</p>
+<p>For example:</p>
+<pre><code>...#..
+......
+F...F.
+L..7..
+......
+...#..
+</code></pre>
+<p>This mainboard has many damaged traces, but there are a few damaged traces that could only possibly be a single shape. For instance, the top left corner must be an <code>F</code> shape, since there is no trace above it or to its left:</p>
+<pre><code><em>F</em>..#..
+......
+F...F.
+L..7..
+......
+...#..
+</code></pre>
+<p>Similarly, the damaged trace just left of the topmost obstruction must be a <code>7</code> shape, since it can't connect to anything above it, nor can it connect to an obstruction:</p>
+<pre><code>F.<em>7</em>#..
+......
+F...F.
+L..7..
+......
+...#..
+</code></pre>
+<p>Now, there is enough information to deduce the shape of the trace between those two: it must be a <code>-</code> shape, since there are already two adjacent traces connecting to it:</p>
+<pre><code>F<em>-</em>7#..
+......
+F...F.
+L..7..
+......
+...#..
+</code></pre>
+<p>Continuing in this way, deduce the shape of as many of the damaged traces as you can. In this example, you would end up with this:</p>
+<pre><code>F-7#F7
+L.....
+F..JF.
+L..7..
+F.....
+L-J#LJ
+</code></pre>
+<p>The Elves are worried about how long the new mainboard will take to print. Each trace requires a different number of microseconds to print:</p>
+<ul>
+<li><code>|</code> takes <code>2</code> microseconds to print.
+<li><code>-</code> takes <code>3</code> microseconds to print.
+<li><code>F</code> takes <code>5</code> microseconds to print.
+<li><code>7</code> takes <code>7</code> microseconds to print.
+<li><code>L</code> takes <code>11</code> microseconds to print.
+<li><code>J</code> takes <code>13</code> microseconds to print.
+</ul>
+<p>However, these are only the <em>base</em> print times; to find the actual print time of a tile, you need to multiply the base print time by the tile's <em>position factor</em>. The position factor starts at <code>1</code>; it goes up by <code>1</code> for each tile between this tile and the top edge of the board, and it goes up by <code>1000</code> for each tile between this tile and the left edge of the board.</p>
+<p>So, the print time of a tile in the top-left corner would be multiplied by a position factor of <code>1</code> (1 + 0 + 0), whereas the print time of a tile in the bottom-right corner of a board which is 26 tiles tall and 3 tiles wide would be multiplied by a position factor of <code>2026</code> (1 + 25 + 2000). (If that bottom-right tile were a <code>J</code> shape, it would take a total of <code>26338</code> microseconds (13 * 2026) to print that one trace.)</p>
+<p>You can estimate how long the new mainboard will take to print by adding up the print time of all of the traces you know about so far. (Don't add any time for obstructions or for damaged traces that you can't deduce the shape of.) In the above example, <em>counting the undamaged traces and the traces that you can deduce must be a specific shape</em>, the total print time would be <code><em>290521</em></code> microseconds.</p>
+<p>This tiny mainboard would take <code><em>50104</em></code> microseconds to print:</p>
+<pre><code>F-7
+|#|
+L-J
+</code></pre>
+<p>This larger mainboard has a lot of damaged traces:</p>
+<pre><code>..........
+.|.F..|...
+..|....-..
+...L.F-..J
+L...#...-.
+.....-...|
+..7#L..|..
+|.........
+..||..-.-.
+..........
+</code></pre>
+<p>After deducing the shapes of as many traces as possible, this resulting mainboard would take <code><em>1853455</em></code> microseconds to print:</p>
+<pre><code>F7F-.....7
+|||F..|L..
+..||FJL-..
+...LJF-..J
+L..7#L..-7
+F..JF-.F7|
+|F7#L..|||
+|||F...JLJ
+||||..---7
+LJLJL----J
+</code></pre>
+<p>Deduce the shapes of as many damaged traces as you can on the soft serve machine's mainboard. <em>How many microseconds would it take to print a partially-repaired mainboard with as many traces as you can deduce?</em></p>
+</article>
+<p>Your puzzle answer was <code>7991196083</code>.</p><article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>It still isn't clear where the remaining damaged traces need to go, so you analyze the components on the other side of the mainboard. After some careful scrutiny (and accidentally poking yourself at least once with a particularly sharp bit of wire), you determine that the machine will only function if every trace on the board forms <em>a single connected circuit</em>.</p>
+<p>You'll need to deduce the shape of every damaged trace on the board so that all of the traces form a single giant closed loop. Consider again where the first example from above left off:</p>
+<pre><code>F-7#F7
+L.....
+F..JF.
+L..7..
+F.....
+L-J#LJ
+</code></pre>
+<p>You can repair the rest of the damaged traces to make a single closed loop like this:</p>
+<pre><code>F-7#F7
+L7|FJ|
+FJLJFJ
+L7F7L7
+FJ|L7|
+L-J#LJ
+</code></pre>
+<p>Printing the above mainboard would take <code><em>662985</em></code> microseconds.</p>
+<p>The larger example mainboard from above can be repaired like this:</p>
+<pre><code>F7F-7F7F-7
+|||FJ||L7|
+||||FJL-J|
+|LJLJF---J
+L--7#L---7
+F--JF-7F7|
+|F7#L7||||
+|||F7|LJLJ
+|||||L---7
+LJLJL----J
+</code></pre>
+<p>This larger mainboard would take <code><em>2663193</em></code> microseconds to print.</p>
+<p>Figure out how to fully repair every damaged trace in the soft serve machine's mainboard. <em>How many microseconds would it take to print?</em></p>
+</article>
+<p>Your puzzle answer was <code>8684207471</code>.</p><p class="day-success">Both parts of this puzzle are complete! They provide two gold stars: **</p>
+<p>At this point, you should <a href="/2026">return to your Advent calendar</a> and try another puzzle.</p>
+<p>If you still want to see it, you can <a href="9/input" target="_blank">get your puzzle input</a>.</p>
+<p>You can also <span class="share">[Share<span class="share-content">on
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+%22Peaceful+Parlor%22+%2D+Day+9+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F9" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+%22Peaceful+Parlor%22+%2D+Day+9+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F9&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+%22Peaceful+Parlor%22+%2D+Day+9+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F9';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+></span>]</span> this puzzle.</p>
+</main></body></html>
