@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Advent of Code 2026</title>
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
+<main>
+<article class="day-desc"><h2>--- Day 10: Icy Expanse ---</h2><p>The train comes to rest alongside a large frozen lake. The thick layer of ice makes the lakebed an ideal location for harvesting <em>time crystals</em>, which are absolutely critical for... actually, nobody seems to know what they're for. But you apparently need a lot of them.</p>
+<p>The time crystals are harvested by groups of robots; to prevent interference, each group of robots is isolated from the others. Before time crystals can be safely collected from a particular group of robots, all of the robots need to be <em>simultaneously safe</em> in specially-shielded shelters.</p>
+<p>Each robot's area is mildly labyrinthian; after hearing stories of your adventures on <a href="/2019/day/18">Neptune</a>, the Elves have asked if you can help <em>navigate the robots to safety</em>. They would like to minimize the amount of time that the delicate harvesting operations are disrupted.</p>
+<p>Fortunately, the Elves already have a complete map of the region managed by each group of robots (your puzzle input). Regions are separated by blank lines; each region consists of <em>paths</em> (<code>.</code>), <em>crystals</em> (<code>#</code>), <em>robots</em> (<code>@</code>), and <em>shelters</em> (<code>S</code>). (Robots are shown in their starting position; each robot starts on a path tile.) For example:</p>
+<pre><code>###################
+#<em>@</em>#...#<em>@</em>....#<em>@</em>....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+#########################
+#<em>@</em>..#.#<em>@</em>....#<em>@</em>..#.#<em>@</em>....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....<em>S</em>#....<em>S</em>#....<em>S</em>#....<em>S</em>#
+#########################
+
+#########################
+#<em>@</em>..#...#<em>@</em>....#.#<em>@</em>......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....<em>S</em>#.....#<em>S</em>#...#..<em>S</em>#
+#########################
+</code></pre>
+<p>As many times as you need to, you can send any single robot an <em>instruction</em> to move up, down, left, or right. For each region, you need to determine the <em>fewest instructions</em> required to move all robots onto a shelter. Robots may only occupy paths or shelters; they will never move onto crystals, as doing so would disrupt them. Two robots may not simultaneously occupy the same path or shelter.</p>
+<p>Consider the first region in the above example:</p>
+<pre><code>###################
+#<em>@</em>#...#<em>@</em>....#<em>@</em>....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+</code></pre>
+<p>This region contains three robots and three shelters. The fewest instructions required to place all three robots in separate shelters is <code><em>28</em></code>; one way to do this is:</p>
+<ul>
+<li>The leftmost robot can move to a shelter in <code>8</code> instructions: <code>DDDDRRRR</code></li>
+<li>The middle robot can move to a shelter in <code>8</code> instructions: <code>RRRRDDDD</code></li>
+<li>The last robot can move to a shelter in <code>12</code> instructions: <code>DDDDRRUURRDD</code></li>
+</ul>
+<p>The second region contains four robots. The fewest instructions required to place all four robots in shelters is <code><em>36</em></code>.</p>
+<p>The third region contains three robots. The fewest instructions required to place all three robots in shelters is <code><em>48</em></code>.</p>
+<p>Due to issues with signal interference, the Elves need to know what you get if you <em>multiply together</em> the minimum instructions required for each region. In this example, this product is 28 * 36 * 48 = <code><em>48384</em></code>.</p>
+<p>For each region, determine the minimum number of instructions required to move every robot in that region into its own shelter. <em>What do you get if you multiply these values together?</em></p>
+</article>
+<p>Your puzzle answer was <code>53528903680</code>.</p><article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>Unfortunately, transmitting the instruction sequences you've proposed would generate too much interference and risk destabilizing the time crystals.</p>
+<p>There is an alternative that could reduce the amount of transmitted data, but it's experimental and harder to use: <em>broadcast mode</em>.</p>
+<p>In broadcast mode, you can no longer send instructions to a single robot. Instead, you can only send an instruction to <em>all robots in a group</em>. So, if you send a group an instruction to move right, <em>every robot</em> in the group will move right if it is able to do so (and will otherwise do nothing).</p>
+<p>For each group, you need to find the minimum number of instructions required so that <em>every robot is in a shelter</em> at the same time. Robots don't all need to <em>enter</em> the shelter at the same time; robots can wait in shelters while other robots in the group finish their journey. However, robots <em>still follow instructions</em> while in a shelter; if a robot is in a shelter but receives an instruction it can follow, <em><span title="NO WAIT COME BACK">it will leave the shelter</span></em>, and will need to be instructed to return to it.</p>
+<p>Using broadcast mode, the group of robots in the first region of the above example can be moved into shelters after only <code><em>21</em></code> instructions. One way to achieve this is via <code>RRRRDLLLLDDDDRRUURRDD</code>:</p>
+<pre><code>Initial state:
+###################
+#<em>@</em>#...#<em>@</em>....#<em>@</em>....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 1 (right):
+###################
+#<em>@</em>#...#.<em>@</em>...#.<em>@</em>...#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 2 (right):
+###################
+#<em>@</em>#...#..<em>@</em>..#..<em>@</em>..#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 3 (right):
+###################
+#<em>@</em>#...#...<em>@</em>.#...<em>@</em>.#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 4 (right):
+###################
+#<em>@</em>#...#....<em>@</em>#....<em>@</em>#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 5 (down):
+###################
+#.#...#.....#....<em>@</em>#
+#<em>@</em>#.#.#.###<em>@</em>#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 6 (left):
+###################
+#.#...#.....#...<em>@</em>.#
+#<em>@</em>#.#.#.###<em>@</em>#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 7 (left):
+###################
+#.#...#.....#..<em>@</em>..#
+#<em>@</em>#.#.#.###<em>@</em>#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 8 (left):
+###################
+#.#...#.....#.<em>@</em>...#
+#<em>@</em>#.#.#.###<em>@</em>#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 9 (left):
+###################
+#.#...#.....#<em>@</em>....#
+#<em>@</em>#.#.#.###<em>@</em>#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 10 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#<em>@</em>#####
+#<em>@</em>..#.#.#.#<em>@</em>#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 11 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#<em>@</em>#...#
+#<em>@</em>#####.#.#<em>@</em>#.#.#.#
+#....<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 12 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#<em>@</em>#.#.#
+#<em>@</em>...<em>S</em>#...#<em>@</em>#...#<em>S</em>#
+###################
+
+After instruction 13 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#<em>@</em>...<em>S</em>#...#<em>@</em>#<em>@</em>..#<em>S</em>#
+###################
+
+After instruction 14 (right):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#.<em>@</em>..<em>S</em>#...#<em>@</em>#.<em>@</em>.#<em>S</em>#
+###################
+
+After instruction 15 (right):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#..<em>@</em>.<em>S</em>#...#<em>@</em>#..<em>@</em>#<em>S</em>#
+###################
+
+After instruction 16 (up):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#<em>@</em>#.#<em>@</em>#.#
+#..<em>@</em>.<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 17 (up):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#<em>@</em>#.#<em>@</em>..#
+#.#####.#.#.#.#.#.#
+#..<em>@</em>.<em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 18 (right):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#<em>@</em>#.#.<em>@</em>.#
+#.#####.#.#.#.#.#.#
+#...<em>@</em><em>S</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 19 (right):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#<em>@</em>#.#..<em>@</em>#
+#.#####.#.#.#.#.#.#
+#....<em>@</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 20 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#<em>@</em>#.#.#<em>@</em>#
+#....<em>@</em>#...#<em>S</em>#...#<em>S</em>#
+###################
+
+After instruction 21 (down):
+###################
+#.#...#.....#.....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....<em>@</em>#...#<em>@</em>#...#<em>@</em>#
+###################
+</code></pre>
+<p>In the second region of the example, the fewest instructions required to place all four robots in shelters is <code><em>16</em></code>; one way to do this is by broadcasting the instruction sequence <code>DDRRRRDDLLDRDRRR</code>.</p>
+<p>In the third region of the example, the fewest instructions required to place all three robots in shelters is <code><em>34</em></code>; one way to do this is by broadcasting the instruction sequence <code>RRRLDLLDDDDRRDDRRRRUULLLUURRRRDDDD</code>.</p>
+<p>Using broadcast mode, for each region, determine the minimum number of instructions required to move every robot in that region into its own shelter. <em>What do you get if you multiply these values together?</em></p>
+</article>
+<p>Your puzzle answer was <code>1182799800</code>.</p><p class="day-success">Both parts of this puzzle are complete! They provide two gold stars: **</p>
+<p>At this point, you should <a href="/2026">return to your Advent calendar</a> and try another puzzle.</p>
+<p>If you still want to see it, you can <a href="10/input" target="_blank">get your puzzle input</a>.</p>
+<p>You can also <span class="share">[Share<span class="share-content">on
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+%22Icy+Expanse%22+%2D+Day+10+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F10" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+%22Icy+Expanse%22+%2D+Day+10+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F10&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+%22Icy+Expanse%22+%2D+Day+10+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F10';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+></span>]</span> this puzzle.</p>
+</main></body></html>
