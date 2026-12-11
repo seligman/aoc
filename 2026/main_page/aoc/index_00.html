@@ -3,98 +3,13 @@
 <head>
 <meta charset="utf-8"/>
 <title>Advent of Code 2026</title>
-<link rel="stylesheet" type="text/css" href="style.css?32"/>
-<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?2" title="High Contrast"/>
-<link rel="shortcut icon" href="/favicon.png"/>
-<script>window.addEventListener('click', function(e,s,r){if(e.target.nodeName==='CODE'&&e.detail===3){s=window.getSelection();s.removeAllRanges();r=document.createRange();r.selectNodeContents(e.target);s.addRange(r);}});</script>
-</head><!--
-
-
-
-
-Oh, hello!  Funny seeing you here.
-
-I appreciate your enthusiasm, but you aren't going to find much down here.
-There certainly aren't clues to any of the puzzles.  The best surprises don't
-even appear in the source until you unlock them for real.
-
-Please be careful with automated requests; I'm not a massive company, and I can
-only take so much traffic.  Please be considerate so that everyone gets to play.
-
-If you're curious about how Advent of Code works, it's running on some custom
-Perl code. Other than a few integrations (auth, analytics, social media), I
-built the whole thing myself, including the design, animations, prose, and all
-of the puzzles.
-
-The puzzles are most of the work; preparing a new calendar and a new set of
-puzzles takes all of my free time for months every year. A lot of effort went
-into building this thing - I hope you're enjoying playing it as much as I
-enjoyed making it for you!
-
-If you'd like to hang out, I'm @was.tl on Bluesky and @ericwastl@hachyderm.io
-on Mastodon.
-
-- Eric Wastl
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
--->
-<body>
-<header><div><h1 class="title-global"><a href="/">Advent of Code</a></h1><nav><ul><li><a href="/2026/about">[About]</a></li><li><a href="/2026/events">[Events]</a></li><li><a href="/2026/shop">[Shop]</a></li><li><a href="/2026/settings">[Settings]</a></li><li><a href="/2026/auth/logout">[Log Out]</a></li></ul></nav><div class="user"> <a href="/2026/support" class="supporter-badge" title="Advent of Code Supporter"></a></div></div><div><h1 class="title-event">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="title-event-wrap"></span><a href="/2026">2026</a><span class="title-event-wrap"></span></h1><nav><ul><li><a href="/2026">[Calendar]</a></li><li><a href="/2026/support">[AoC++]</a></li><li><a href="/2026/sponsors">[Sponsors]</a></li><li><a href="/2026/leaderboard/private">[Leaderboards]</a></li><li><a href="/2026/stats">[Stats]</a></li></ul></nav></div></header>
-
-<div id="sidebar">
-<div id="sponsor"><div class="quiet">Our <a href="/2026/sponsors">sponsors</a> help make Advent of Code possible:</div><div class="sponsor"><a href="/2026/sponsors/redirect?url=https%3A%2F%2Fwww%2Ejanestreet%2Ecom%2F" target="_blank" onclick="if(ga)ga('send','event','sponsor','sidebar',this.href);" rel="noopener">Jane Street</a> - We&apos;re a global trading firm with offices in New York, London, Hong Kong, Singapore, and Amsterdam. We use machine learning, statistics, distributed systems, and programmable hardware to trade on markets around the world.</div></div>
-</div><!--/sidebar-->
-
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
 <main>
-<p>The first puzzles will unlock on December 1st at midnight EST (UTC-5).  See you then!</p>
 <pre class="calendar"><span aria-hidden="true" class="calendar-day1">       _||                                              
       /__\                                         <span class="calendar-day"> 1</span><span id="calendar-countdown"></span><script>
 (function(){
@@ -169,17 +84,8 @@ function update_countdown() {
                                                  </span>
 </pre>
 </main>
-
-<!-- ga -->
 <script>
-(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-})(window,document,'script','//www.google-analytics.com/analytics.js','ga');
-ga('create', 'UA-69522494-1', 'auto');
-ga('set', 'anonymizeIp', true);
-ga('send', 'pageview');
+  var countdown = document.getElementById("calendar-countdown");
+  countdown.textContent = window.location.hash.substr(1);
 </script>
-<!-- /ga -->
-</body>
-</html>
+</body></html>

@@ -121,7 +121,10 @@ def make_animation_worker(single_frame):
 
     print("Loading main page...")
     options = webdriver.ChromeOptions()
-    options.headless = True
+    # Note: "options.headless = True" is silently ignored by newer versions of Selenium
+    options.add_argument("--headless=new")
+    # Keep one CSS pixel per screenshot pixel, even on a high-DPI display
+    options.add_argument("--force-device-scale-factor=1")
     driver = webdriver.Chrome(options=options)
     driver.set_window_size(1000, 1000)
     now = datetime.now(UTC).replace(tzinfo=None)
@@ -189,7 +192,7 @@ def make_animation_worker(single_frame):
                         if hide_star == 1:
                             html[i] = html[i].replace('<span class="calendar-mark-complete">*</span>', '', 1)
                         if hide_star == 2:
-                            html[i] = html[i].replace('<span class="calendar-mark-complete">*</span>', '', 1)
+                            html[i] = html[i].replace('<span class="calendar-mark-verycomplete">*</span>', '', 1)
                 html = "\n".join(html)
 
             html = re.sub('<p>.*?AI.*?</p>', '', html)
@@ -199,12 +202,26 @@ def make_animation_worker(single_frame):
             driver.get("file://" + os.path.join(os.path.split(__file__)[0], "aoc", "_temp_.html#" + step['extra']))
             # driver.get("https://www.google.com/")
 
+            crop_x = 700
+            crop_y = 23 * 27
+            # Make sure the calendar, including the day numbers and stars, fits in the cropped frame
+            right, bottom = driver.execute_script("""
+                var right = 0, bottom = 0;
+                document.querySelectorAll("pre.calendar, pre.calendar *").forEach(function(elem) {
+                    var rect = elem.getBoundingClientRect();
+                    if (elem.tagName != "PRE" && rect.width > 0) { right = Math.max(right, rect.right); }
+                    bottom = Math.max(bottom, rect.bottom);
+                });
+                return [right, bottom];
+            """)
+            # (the countdown's last character box ends a fraction of a pixel past the edge, so allow a pixel of slack)
+            if right > crop_x + 1 or bottom > crop_y + 1:
+                raise Exception(f"{cur['fn']}: Calendar is {right:.0f}x{bottom:.0f}, which doesn't fit in the {crop_x}x{crop_y} frame!")
+
             save_screenshot(f"{cur['fn']} {step['extra']} {step['hide_stars']}", driver, "screenshots", step['frames'], files)
             
             os.unlink(os.path.join(os.path.split(__file__)[0], "aoc", "_temp_.html"))
 
-            crop_x = 700
-            crop_y = 23 * 27
             for fn in files:
                 im = Image.open(fn)
                 im_crop = Image.new("RGB", (crop_x, crop_y), (15, 15, 35))
