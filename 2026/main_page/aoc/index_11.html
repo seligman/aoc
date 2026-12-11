@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Advent of Code 2026</title>
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
+<main>
+<style>
+.calendar .calendar-color-n { color:#9b715b; }
+.calendar .calendar-color-v { color:#df2308; text-shadow:0 0 5px #df2308, 0 0 10px #df2308; }
+.calendar .calendar-color-r { color:#f00; }
+.calendar .calendar-color-b { color:#5555bb; }
+.calendar .calendar-color-l { color:#ccc; }
+.calendar .calendar-color-e { color:#f00; text-shadow: 0 0 5px #f00, 0 0 10px #f00, 0 0 15px #f00; }
+.calendar .calendar-color-i { color:#ccccff; }
+.calendar .calendar-above   { position:relative; z-index:2000; background-color:#0f0f23; }
+.calendar .calendar-color-g { color:#090; }
+.calendar .calendar-color-a { color:#aaa; }
+.calendar .calendar-color-w { color:#fff; }
+.calendar .calendar-color-m { color:#aac; }
+.calendar .calendar-color-Y { color:#ff6; text-shadow: 0 0 5px #ff6, 0 0 10px #ff6, 0 0 15px #ff6; }
+.calendar > a {
+  position: relative;
+  display: inline-block;
+}
+.calendar a:hover, .calendar a:focus {
+  background: none;
+}
+.calendar a:hover::before, .calendar a:focus::before {
+  content: "";
+  z-index: 3000;
+  background-color: rgba(119,119,165,.2);
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+#train {
+  pointer-events: none;
+  color: #ccc;
+}
+#train > div {
+  position: absolute;
+  visibility: hidden;
+  animation-duration: 11.67s;
+  animation-timing-function: linear;
+  animation-iteration-count: 1;
+  animation-fill-mode: both;
+  animation-delay: 0s;
+}
+#train > div > span {
+  background: #0f0f23;
+}
+@keyframes anim-t2w{11.516%,41.528%{visibility:visible;}0%,11.515%,41.529%,100%{visibility:hidden;}}@keyframes anim-t2e{7.888%,11.515%{visibility:visible;}0%,7.887%,11.516%,100%{visibility:hidden;}}@keyframes anim-t20e{54.184%,56.307%{visibility:visible;}0%,54.183%,56.308%,100%{visibility:hidden;}}@keyframes anim-t20w{0%,56.307%,85.048%,100%{visibility:hidden;}56.308%,85.047%{visibility:visible;}}@keyframes anim-t8w{29.688%,54.183%{visibility:visible;}0%,29.686%,54.184%,100%{visibility:hidden;}}@keyframes anim-t8e{0%,27.022%,29.688%,100%{visibility:hidden;}27.023%,29.686%{visibility:visible;}}@keyframes anim-t9e{29.688%,32.235%{visibility:visible;}0%,29.686%,32.236%,100%{visibility:hidden;}}@keyframes anim-t9w{32.236%,56.307%{visibility:visible;}0%,32.235%,56.308%,100%{visibility:hidden;}}@keyframes anim-t19w{0%,54.183%,81.792%,100%{visibility:hidden;}54.184%,81.791%{visibility:visible;}}@keyframes anim-t19e{52.085%,54.183%{visibility:visible;}0%,52.084%,54.184%,100%{visibility:hidden;}}@keyframes anim-t21w{0%,58.47%,88.484%,100%{visibility:hidden;}58.471%,88.483%{visibility:visible;}}@keyframes anim-t21e{0%,56.307%,58.471%,100%{visibility:hidden;}56.308%,58.47%{visibility:visible;}}@keyframes anim-t18e{0%,49.999%,52.085%,100%{visibility:hidden;}50%,52.084%{visibility:visible;}}@keyframes anim-t18w{52.085%,78.703%{visibility:visible;}0%,52.084%,78.704%,100%{visibility:hidden;}}@keyframes anim-t15e{43.692%,45.815%{visibility:visible;}0%,43.691%,45.816%,100%{visibility:hidden;}}@keyframes anim-t15w{45.816%,70.311%{visibility:visible;}0%,45.815%,70.312%,100%{visibility:hidden;}}@keyframes anim-t13e{0%,39.314%,41.529%,100%{visibility:hidden;}39.315%,41.528%{visibility:visible;}}@keyframes anim-t13w{41.529%,65.318%{visibility:visible;}0%,41.528%,65.319%,100%{visibility:hidden;}}@keyframes anim-t1e{0%,4.052%,7.888%,100%{visibility:hidden;}4.053%,7.887%{visibility:visible;}}@keyframes anim-t1w{0%,7.887%,39.315%,100%{visibility:hidden;}7.888%,39.314%{visibility:visible;}}@keyframes anim-t25e{65.319%,67.763%{visibility:visible;}0%,65.318%,67.764%,100%{visibility:hidden;}}@keyframes anim-t25w{67.764%,100%{visibility:visible;}0%,67.763%{visibility:hidden;}}@keyframes anim-t11e{34.681%,37.036%{visibility:visible;}0%,34.68%,37.037%,100%{visibility:hidden;}}@keyframes anim-t11w{37.037%,60.684%{visibility:visible;}0%,37.036%,60.685%,100%{visibility:hidden;}}@keyframes anim-t0e{0%,4.052%{visibility:visible;}4.053%,100%{visibility:hidden;}}@keyframes anim-t0w{0%,4.052%,37.037%,100%{visibility:hidden;}4.053%,37.036%{visibility:visible;}}@keyframes anim-t35e{0%,95.946%{visibility:hidden;}95.947%,100%{visibility:visible;}}@keyframes anim-t10w{34.681%,58.47%{visibility:visible;}0%,34.68%,58.471%,100%{visibility:hidden;}}@keyframes anim-t10e{32.236%,34.68%{visibility:visible;}0%,32.235%,34.681%,100%{visibility:hidden;}}@keyframes anim-t3e{0%,11.515%,14.952%,100%{visibility:hidden;}11.516%,14.951%{visibility:visible;}}@keyframes anim-t3w{14.952%,43.691%{visibility:visible;}0%,14.951%,43.692%,100%{visibility:hidden;}}@keyframes anim-t34e{0%,92.111%,95.947%,100%{visibility:hidden;}92.112%,95.946%{visibility:visible;}}@keyframes anim-t34w{95.947%,100%{visibility:visible;}0%,95.946%{visibility:hidden;}}@keyframes anim-t24w{0%,65.318%{visibility:hidden;}65.319%,100%{visibility:visible;}}@keyframes anim-t24e{62.963%,65.318%{visibility:visible;}0%,62.962%,65.319%,100%{visibility:hidden;}}@keyframes anim-t4w{18.208%,45.815%{visibility:visible;}0%,18.207%,45.816%,100%{visibility:hidden;}}@keyframes anim-t4e{0%,14.951%,18.208%,100%{visibility:hidden;}14.952%,18.207%{visibility:visible;}}@keyframes anim-t23w{62.963%,95.946%{visibility:visible;}0%,62.962%,95.947%,100%{visibility:hidden;}}@keyframes anim-t23e{60.685%,62.962%{visibility:visible;}0%,60.684%,62.963%,100%{visibility:hidden;}}@keyframes anim-t17w{50%,75.768%{visibility:visible;}0%,49.999%,75.769%,100%{visibility:hidden;}}@keyframes anim-t17e{0%,47.914%,50%,100%{visibility:hidden;}47.915%,49.999%{visibility:visible;}}@keyframes anim-t28e{72.977%,75.768%{visibility:visible;}0%,72.976%,75.769%,100%{visibility:hidden;}}@keyframes anim-t28w{75.769%,100%{visibility:visible;}0%,75.768%{visibility:hidden;}}@keyframes anim-t33e{0%,88.483%,92.112%,100%{visibility:hidden;}88.484%,92.111%{visibility:visible;}}@keyframes anim-t33w{92.112%,100%{visibility:visible;}0%,92.111%{visibility:hidden;}}@keyframes anim-t6e{21.296%,24.23%{visibility:visible;}0%,21.295%,24.231%,100%{visibility:hidden;}}@keyframes anim-t6w{0%,24.23%,50%,100%{visibility:hidden;}24.231%,49.999%{visibility:visible;}}@keyframes anim-t16e{0%,45.815%,47.915%,100%{visibility:hidden;}45.816%,47.914%{visibility:visible;}}@keyframes anim-t16w{0%,47.914%,72.977%,100%{visibility:hidden;}47.915%,72.976%{visibility:visible;}}@keyframes anim-t7e{24.231%,27.022%{visibility:visible;}0%,24.23%,27.023%,100%{visibility:hidden;}}@keyframes anim-t7w{27.023%,52.084%{visibility:visible;}0%,27.022%,52.085%,100%{visibility:hidden;}}@keyframes anim-t26w{70.312%,100%{visibility:visible;}0%,70.311%{visibility:hidden;}}@keyframes anim-t26e{67.764%,70.311%{visibility:visible;}0%,67.763%,70.312%,100%{visibility:hidden;}}@keyframes anim-t27e{0%,70.311%,72.977%,100%{visibility:hidden;}70.312%,72.976%{visibility:visible;}}@keyframes anim-t27w{0%,72.976%{visibility:hidden;}72.977%,100%{visibility:visible;}}@keyframes anim-t31w{85.048%,100%{visibility:visible;}0%,85.047%{visibility:hidden;}}@keyframes anim-t31e{0%,81.791%,85.048%,100%{visibility:hidden;}81.792%,85.047%{visibility:visible;}}@keyframes anim-t12e{0%,37.036%,39.315%,100%{visibility:hidden;}37.037%,39.314%{visibility:visible;}}@keyframes anim-t12w{0%,39.314%,62.963%,100%{visibility:hidden;}39.315%,62.962%{visibility:visible;}}@keyframes anim-t5e{18.208%,21.295%{visibility:visible;}0%,18.207%,21.296%,100%{visibility:hidden;}}@keyframes anim-t5w{21.296%,47.914%{visibility:visible;}0%,21.295%,47.915%,100%{visibility:hidden;}}@keyframes anim-t22w{60.685%,92.111%{visibility:visible;}0%,60.684%,92.112%,100%{visibility:hidden;}}@keyframes anim-t22e{0%,58.47%,60.685%,100%{visibility:hidden;}58.471%,60.684%{visibility:visible;}}@keyframes anim-t14e{41.529%,43.691%{visibility:visible;}0%,41.528%,43.692%,100%{visibility:hidden;}}@keyframes anim-t14w{43.692%,67.763%{visibility:visible;}0%,43.691%,67.764%,100%{visibility:hidden;}}@keyframes anim-t29e{75.769%,78.703%{visibility:visible;}0%,75.768%,78.704%,100%{visibility:hidden;}}@keyframes anim-t29w{0%,78.703%{visibility:hidden;}78.704%,100%{visibility:visible;}}@keyframes anim-t32e{0%,85.047%,88.484%,100%{visibility:hidden;}85.048%,88.483%{visibility:visible;}}@keyframes anim-t32w{88.484%,100%{visibility:visible;}0%,88.483%{visibility:hidden;}}@keyframes anim-t30w{81.792%,100%{visibility:visible;}0%,81.791%{visibility:hidden;}}@keyframes anim-t30e{0%,78.703%,81.792%,100%{visibility:hidden;}78.704%,81.791%{visibility:visible;}}
+</style>
+<pre class="calendar"><a aria-label="Day 1, two stars" href="day_01.html" class="calendar-day1 calendar-verycomplete"><div id="train"><div style="animation-name:anim-t2w;left:10ch;top:2lh;z-index:265;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t2e;left:10ch;top:2lh;z-index:265;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t20e;left:31ch;top:19lh;z-index:1119;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t20w;left:31ch;top:19lh;z-index:1119;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t8w;left:40ch;top:2lh;z-index:295;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t8e;left:40ch;top:2lh;z-index:295;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t9e;left:45ch;top:2lh;z-index:396;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t9w;left:45ch;top:2lh;z-index:396;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t19w;left:35ch;top:16lh;z-index:1086;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t19e;left:35ch;top:16lh;z-index:1086;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t21w;left:26ch;top:19lh;z-index:1124;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t21e;left:26ch;top:19lh;z-index:1124;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t18e;left:35ch;top:14lh;z-index:986;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t18w;left:35ch;top:14lh;z-index:986;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t15e;left:29ch;top:9lh;z-index:730;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t15w;left:29ch;top:9lh;z-index:730;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t13e;left:31ch;top:7lh;z-index:519;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t13w;left:31ch;top:7lh;z-index:519;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t1e;left:5ch;top:2lh;z-index:260;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t1w;left:5ch;top:2lh;z-index:260;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t25e;left:9ch;top:16lh;z-index:1010;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div><div style="animation-name:anim-t25w;left:9ch;top:16lh;z-index:1010;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t11e;left:41ch;top:7lh;z-index:509;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t11w;left:41ch;top:7lh;z-index:509;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t0e;left:0ch;top:2lh;z-index:255;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t0w;left:0ch;top:2lh;z-index:255;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t35e;left:4ch;top:4lh;z-index:405;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div><div style="animation-name:anim-t10w;left:45ch;top:4lh;z-index:496;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t10e;left:45ch;top:4lh;z-index:496;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t3e;left:15ch;top:2lh;z-index:270;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t3w;left:15ch;top:2lh;z-index:270;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t34e;left:4ch;top:6lh;z-index:505;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div><div style="animation-name:anim-t34w;left:4ch;top:6lh;z-index:505;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t24w;left:11ch;top:19lh;z-index:1139;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t24e;left:11ch;top:19lh;z-index:1139;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t4w;left:20ch;top:2lh;z-index:275;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t4e;left:20ch;top:2lh;z-index:275;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t23w;left:16ch;top:19lh;z-index:1134;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t23e;left:16ch;top:19lh;z-index:1134;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t17w;left:30ch;top:14lh;z-index:885;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t17e;left:30ch;top:14lh;z-index:885;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t28e;left:10ch;top:12lh;z-index:765;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t28w;left:10ch;top:12lh;z-index:765;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t33e;left:6ch;top:9lh;z-index:644;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t33w;left:6ch;top:9lh;z-index:644;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t6e;left:30ch;top:2lh;z-index:285;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t6w;left:30ch;top:2lh;z-index:285;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t16e;left:29ch;top:11lh;z-index:830;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t16w;left:29ch;top:11lh;z-index:830;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t7e;left:35ch;top:2lh;z-index:290;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t7w;left:35ch;top:2lh;z-index:290;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t26w;left:9ch;top:14lh;z-index:910;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t26e;left:9ch;top:14lh;z-index:910;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div><div style="animation-name:anim-t27e;left:9ch;top:12lh;z-index:810;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div><div style="animation-name:anim-t27w;left:9ch;top:12lh;z-index:810;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t31w;left:16ch;top:9lh;z-index:634;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t31e;left:16ch;top:9lh;z-index:634;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t12e;left:36ch;top:7lh;z-index:514;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t12w;left:36ch;top:7lh;z-index:514;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t5e;left:25ch;top:2lh;z-index:280;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t5w;left:25ch;top:2lh;z-index:280;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t22w;left:21ch;top:19lh;z-index:1129;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t22e;left:21ch;top:19lh;z-index:1129;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t14e;left:29ch;top:7lh;z-index:630;"> <span>_</span>
+<span>[ ]
+|T|
+:O:</span></div><div style="animation-name:anim-t14w;left:29ch;top:7lh;z-index:630;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t29e;left:15ch;top:12lh;z-index:770;"><span>.--_T</span>
+<span>'o-OO\</span></div><div style="animation-name:anim-t29w;left:15ch;top:12lh;z-index:770;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t32e;left:11ch;top:9lh;z-index:639;"> <span>T_--.</span>
+<span>/OO-o'</span></div><div style="animation-name:anim-t32w;left:11ch;top:9lh;z-index:639;"><span>.----.</span>
+<span>'o--o'</span></div><div style="animation-name:anim-t30w;left:20ch;top:9lh;z-index:671;"> <span>_</span>
+<span>| |
+|_|
+|_|</span></div><div style="animation-name:anim-t30e;left:20ch;top:9lh;z-index:671;"> <span>_</span>
+<span>|T|
+[_]
+|_|</span></div></div>  <span class="calendar-color-i">-</span>    <span class="calendar-color-r">_</span><span class="calendar-color-a">||</span>    <span class="calendar-color-i">-</span>   <span class="calendar-color-g">__</span>       <span class="calendar-color-i">-</span> <span class="calendar-color-n">////</span><span class="calendar-color-g">///</span>  <span class="calendar-color-g">//</span><span class="calendar-color-n">/</span><span class="calendar-color-g">///</span><span class="calendar-color-n">/</span><span class="calendar-color-g">//</span> <span class="calendar-color-g">#</span>       
+      <span class="calendar-color-r">/__\</span>       <span class="calendar-color-g">/__\</span>   <span class="calendar-color-i">-</span>   <span class="calendar-color-n">//</span><span class="calendar-color-g">/////</span>  <span class="calendar-color-g">////</span><span class="calendar-color-n">/</span><span class="calendar-color-g">////</span> <span class="calendar-color-g">#@</span>  <span class="calendar-day"> 1</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<span aria-hidden="true" class="calendar-day12">      <span class="calendar-color-r">|_</span><span class="calendar-color-n">n</span><span class="calendar-color-r">|</span>  <span class="calendar-color-r"><span class="calendar-above">/\</span></span>   <span class="calendar-color-g">|_</span><span class="calendar-color-n">n</span><span class="calendar-color-g">|</span>      <span class="calendar-color-g">///////</span>  <span class="calendar-color-g">//</span><span class="calendar-color-n">/</span><span class="calendar-color-g">///</span><span class="calendar-color-n">/</span><span class="calendar-color-g">/</span><span class="calendar-color-n">/</span> <span class="calendar-color-g">###</span>       
+<span class="calendar-color-m">IIIIIIIIIII</span><span class="calendar-color-r"><span class="calendar-above">/__\</span></span><span class="calendar-color-m">IIIIIIIIIIIIIIIIIIIIIIIIIIIIIII/</span><span class="calendar-color-g">##</span>  <span class="calendar-day">12</span><span id="calendar-countdown"></span><script>
+(function(){
+var countdown = document.getElementById("calendar-countdown");
+if (!countdown) return;
+var server_eta = 85252;
+var key = "2026-12-"+server_eta;
+var now = Math.floor(new Date().getTime()/1000);
+var target = server_eta + now;
+if (sessionStorage) {
+  // if you navigate away and hit the back button, this makes sure the countdown doesn't start from the wrong time
+  var prev_target = sessionStorage.getItem("calendar-target");
+  try { prev_target = JSON.parse(prev_target); } catch(e){}
+  if (prev_target && typeof prev_target === 'object' && prev_target.key === key) {
+    target = prev_target.target;
+  } else {
+    sessionStorage.setItem("calendar-target", JSON.stringify({key:key, target:target+1}));
+  }
+}
+
+var interval = null;
+function update_countdown() {
+  var remaining = Math.ceil(target - new Date().getTime()/1000);
+  if (remaining <= 0) {
+    clearInterval(interval);
+    interval = null;
+    countdown.textContent = "";
+
+    var a = document.createElement("a");
+    a[String.fromCharCode(104,114,101,102)] = "/2026" + String.fromCharCode(47,100,97,121,47) + "12";
+    a.className = "calendar-day12 calendar-day-new";
+    var span = countdown.parentNode;
+    while (span.firstChild) {
+      a.appendChild(span.firstChild);
+    }
+    a.appendChild(document.createTextNode("   "));
+    span.parentNode.insertBefore(a, span);
+    span.parentNode.removeChild(span);
+    countdown.parentNode.removeChild(countdown);
+  } else {
+    var hours = Math.floor(remaining/60/60);
+    remaining -= hours * 60 * 60;
+    var minutes = Math.floor(remaining/60);
+    remaining -= minutes * 60;
+    var seconds = remaining;
+    countdown.textContent = (hours < 10 ? "0" : "") + hours + ":" + (minutes < 10 ? "0" : "") + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+  }
+}
+})();
+</script></span>
+<a aria-label="Day 2, two stars" href="day_02.html" class="calendar-day2 calendar-verycomplete"><span class="calendar-color-a">||</span><span class="calendar-color-g">_</span>     <span class="calendar-color-Y">*</span>  <span class="calendar-color-r">|</span><span class="calendar-color-n">n</span><span class="calendar-color-r">_|</span>      <span class="calendar-color-i">-</span>     <span class="calendar-color-g">//</span><span class="calendar-color-n">/</span><span class="calendar-color-g">///////</span> <span class="calendar-color-r">____</span> <span class="calendar-color-g">###</span><span class="calendar-color-m">H</span><span class="calendar-color-g">##</span>       
+<span class="calendar-color-g">/__\</span> H  <span class="calendar-color-r">|</span>         <span class="calendar-color-i">-</span>    <span class="calendar-color-i">-</span>  <span class="calendar-color-g">//////</span><span class="calendar-color-n">/</span><span class="calendar-color-g">///</span> <span class="calendar-color-r">/</span><span class="calendar-color-l">|XX|</span><span class="calendar-color-r">\</span> <span class="calendar-color-g">##</span><span class="calendar-color-m">H</span><span class="calendar-color-g">##</span>  <span class="calendar-day"> 2</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 11, two stars" href="day_11.html" class="calendar-day11 calendar-verycomplete"><span class="calendar-color-g">|_</span><span class="calendar-color-n">n</span><span class="calendar-color-g">|</span> H   <span class="calendar-color-g">/\</span>    <span class="calendar-color-l">________</span>  <span class="calendar-color-g">////</span><span class="calendar-color-n">/</span><span class="calendar-color-g">////</span><span class="calendar-color-n">/</span>  <span class="calendar-color-r">|_</span><span class="calendar-color-l">[]</span><span class="calendar-color-r">_|</span> <span class="calendar-color-g">#@</span><span class="calendar-color-m">H</span><span class="calendar-color-g">@#</span>       
+     H  <span class="calendar-color-g">/__\</span>  <span class="calendar-color-l">|</span>        <span class="calendar-color-l">|</span>  <span class="calendar-color-i">-</span>       <span class="calendar-color-g">###@####@###</span><span class="calendar-color-m">H</span><span class="calendar-color-g">##</span>  <span class="calendar-day">11</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 3, two stars" href="day_03.html" class="calendar-day3 calendar-verycomplete"> -   H  <span class="calendar-color-g">|__|</span>  <span class="calendar-color-l">|</span><span class="calendar-color-a">_</span><span class="calendar-color-n">n</span><span class="calendar-color-a">_</span><span class="calendar-color-l">[]</span><span class="calendar-color-a">_</span><span class="calendar-color-l">[]|</span>    <span class="calendar-color-i">-</span> <span class="calendar-color-m">\IIIIIIIIIIIIIII\</span><span class="calendar-color-g">##</span>       
+     H                  <span class="calendar-color-i">-</span> <span class="calendar-color-g">[]</span>  <span class="calendar-color-m">H</span>  <span class="calendar-color-g">#######@###@###@</span>  <span class="calendar-day"> 3</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 10, two stars" href="day_10.html" class="calendar-day10 calendar-verycomplete">   <span class="calendar-color-i">-</span> /III<span class="calendar-color-m">IIIIIIIIIIII/</span> <span class="calendar-color-i">-</span> <span class="calendar-color-r">[]</span><span class="calendar-color-g">[]</span> <span class="calendar-color-m">H</span> <span class="calendar-color-r">[]</span> <span class="calendar-color-g">#@#####</span>  <span class="calendar-color-b">..  .</span>       
+        <span class="calendar-color-i">-</span>        <span class="calendar-color-i">-</span>   <span class="calendar-color-m">H</span>  <span class="calendar-color-g">[]</span>    <span class="calendar-color-m">H</span>  <span class="calendar-color-b">.''''''...'  '' </span>  <span class="calendar-day">10</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 4, two stars" href="day_04.html" class="calendar-day4 calendar-verycomplete"><span class="calendar-color-i">-</span>  <span class="calendar-color-w">____</span>      <span class="calendar-color-i">-</span>       <span class="calendar-color-m">H</span> <span class="calendar-color-r">[][]</span>   <span class="calendar-color-m">H</span>  <span class="calendar-color-l">====</span><span class="calendar-color-b">  ~    ~   ~</span>       
+  <span class="calendar-color-w">/____\</span>  <span class="calendar-color-m">\IIIIIIIIII\</span> <span class="calendar-color-i">...</span> <span class="calendar-color-r">[]</span> <span class="calendar-color-m">H</span> <span class="calendar-color-b">.' ~     ~    ~  </span>  <span class="calendar-day"> 4</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 9, two stars" href="day_09.html" class="calendar-day9 calendar-verycomplete">  <span class="calendar-color-w">|</span><span class="calendar-color-n">n</span><span class="calendar-color-w">_</span><span class="calendar-color-n">L-</span><span class="calendar-color-w">|</span>  <span class="calendar-color-m">H</span> <span class="calendar-color-i"> .'''..''.' - '.</span>  <span class="calendar-color-m">H</span> <span class="calendar-color-b">'..... ~ .''.  .'</span>       
+          <span class="calendar-color-m">H</span> <span class="calendar-color-i">'.  -    -   -.'</span>  <span class="calendar-color-m">/IIIII/</span> <span class="calendar-color-b">'''</span> <span class="calendar-color-e">.</span>  <span class="calendar-color-b">''</span>    <span class="calendar-day"> 9</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 5, two stars" href="day_05.html" class="calendar-day5 calendar-verycomplete">  <span class="calendar-color-w">/\</span>  <span class="calendar-color-w">/\</span>  <span class="calendar-color-m">H</span> <span class="calendar-color-i">  ''. -  ...''</span> <span class="calendar-color-a">|</span><span class="calendar-color-l">\</span><span class="calendar-color-a">|</span><span class="calendar-color-l">\</span><span class="calendar-color-a">|</span><span class="calendar-color-l">\</span><span class="calendar-color-a">||</span> <span class="calendar-color-m">H</span>  <span class="calendar-color-l">___</span><span class="calendar-color-a">|</span><span class="calendar-color-l">_    /</span>       
+ <span class="calendar-color-a">/</span>  <span class="calendar-color-a">\/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-m">H</span> <span class="calendar-color-i">  .' -.''</span>   <span class="calendar-color-i">-</span>  <span class="calendar-color-a">|_____</span><span class="calendar-color-n">n</span><span class="calendar-color-a">|</span> <span class="calendar-color-m">H</span>  <span class="calendar-color-b">\___/</span><span class="calendar-color-l">   / </span>  <span class="calendar-day"> 5</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 8, two stars" href="day_08.html" class="calendar-day8 calendar-verycomplete"><span class="calendar-color-a">/</span> <span class="calendar-color-m">[]</span> <span class="calendar-color-a">\</span><span class="calendar-color-n">.''</span> <span class="calendar-color-m">H</span> <span class="calendar-color-i">.'   .'</span>  <span class="calendar-color-a">/</span><span class="calendar-color-v">~</span><span class="calendar-color-a">\</span>      <span class="calendar-color-i">-</span>     <span class="calendar-color-m">H</span>   <span class="calendar-color-a">| |</span> <span class="calendar-color-l">  / /</span>       
+ <span class="calendar-color-w">/\</span><span class="calendar-color-n">'.'</span><span class="calendar-color-w">/\</span>  <span class="calendar-color-m">H</span> <span class="calendar-color-i">'...'</span> <span class="calendar-color-i">-</span> <span class="calendar-color-a"><span class="calendar-above">/'  \</span></span>  <span class="calendar-color-i">-</span>     <span class="calendar-color-i">-</span>  <span class="calendar-color-m">H</span>   <span class="calendar-color-a">| |</span> <span class="calendar-color-l"> /   </span>  <span class="calendar-day"> 8</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 6, two stars" href="day_06.html" class="calendar-day6 calendar-verycomplete"><span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-m">/III</span><span class="calendar-color-w"><span class="calendar-above">/\</span></span><span class="calendar-color-m">III<span class="calendar-above">/  .' \</span>IIIIIIIIII\</span>   <span class="calendar-color-a">| |</span> <span class="calendar-color-l">/ / /</span>       
+ <span class="calendar-color-w">/\</span> <span class="calendar-color-a">/</span>    <span class="calendar-color-a">\</span> <span class="calendar-color-w">/\</span><span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-a">/ '   . \</span>        <span class="calendar-color-i">-</span>     <span class="calendar-color-l">  /   /</span>   <span class="calendar-day"> 6</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+<a aria-label="Day 7, two stars" href="day_07.html" class="calendar-day7 calendar-verycomplete"><span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-w">/\</span>   <span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span>   <span class="calendar-color-a">/.  '    .\</span>   <span class="calendar-color-i">-</span>       <span class="calendar-color-i">-</span> <span class="calendar-color-l"> / / / </span>        
+    <span class="calendar-color-a">/</span>  <span class="calendar-color-a">\</span> <span class="calendar-color-a">/</span>    <span class="calendar-color-a">\. '  . ' x  .' .</span>   <span class="calendar-color-i">-</span>      <span class="calendar-color-l">/   /  </span>   <span class="calendar-day"> 7</span> <span class="calendar-mark-complete">*</span><span class="calendar-mark-verycomplete">*</span></a>
+</pre>
+</main></body></html>
