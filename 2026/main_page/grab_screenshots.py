@@ -286,7 +286,8 @@ def make_animation_worker(single_frame):
     print("Close the driver")
     driver.close()
 
-    if os.path.isfile(os.path.join("animated.mp4")):
+    # Only remove the old video when we're about to make a new one
+    if not single_frame and os.path.isfile(os.path.join("animated.mp4")):
         os.unlink(os.path.join("animated.mp4"))
     
     if not single_frame:
