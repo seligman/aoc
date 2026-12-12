@@ -4,6 +4,7 @@ from urllib.parse import urljoin
 from urllib.request import urlopen, urlretrieve
 import code
 import json
+import math
 import os
 import re
 import subprocess
@@ -37,21 +38,32 @@ def save_screenshot(msg, driver, path, times, files):
     driver.set_window_size(original_size['width'], original_size['height'])
 
 def get_train_info(fn):
-    # Returns the length of the train's animation in seconds, and a dictionary of 
-    # when the engine first arrives at each numbered spot on the track
+    # Returns the length of the train's animation in seconds, a dictionary of when 
+    # the engine first arrives at each numbered spot on the track, and if the train
+    # keeps looping around the track after it makes it to the end.
+    # Normally the train's animations are named "anim-t#e" and "anim-t#w", on the 
+    # final day the train's first run is "anim-1t#e" and "anim-1t#w", followed by
+    # "anim-2t#..." that loops forever, and the train changes colors as it goes.
     with open(fn, "rt") as f:
         html = f.read()
-    m = re.search(r"#train > div \{[^}]*animation-duration: *(?P<dur>[0-9.]+)s", html)
+    m = re.search(r"#train > div \{(?P<css>[^}]*)\}", html)
+    if m is None:
+        return None
+    css = m["css"]
+    m = re.search(r"animation-duration: *(?P<dur>[0-9.]+)s", css)
     if m is None:
         return None
     duration = float(m["dur"])
+    loops = re.search(r"animation-iteration-count:[^;]*infinite", css) is not None
     arrives = {}
-    for m in re.finditer(r"@keyframes anim-t(?P<spot>[0-9]+)e\{(?P<frames>.*?\})\}", html):
-        for frame in re.finditer(r"(?P<at>[0-9.%,]+)\{visibility:visible;\}", m["frames"]):
-            arrives[int(m["spot"])] = min(float(x.rstrip("%")) for x in frame["at"].split(",")) * duration / 100
+    for m in re.finditer(r"@keyframes anim-1?t(?P<spot>[0-9]+)e\{(?P<frames>.*?\})\}", html):
+        for frame in re.finditer(r"(?P<at>[0-9.%,]+)\{visibility:visible;[^}]*\}", m["frames"]):
+            at = min(float(x.rstrip("%")) for x in frame["at"].split(",")) * duration / 100
+            spot = int(m["spot"])
+            arrives[spot] = min(at, arrives.get(spot, at))
     if len(arrives) == 0:
         return None
-    return {"duration": duration, "arrives": arrives, "last": max(arrives)}
+    return {"duration": duration, "arrives": arrives, "last": max(arrives), "loops": loops}
 
 def get_train_times(start, stop, fps=10):
     # All of the times between start and stop, always ending exactly on stop
@@ -206,8 +218,15 @@ def make_animation_worker(single_frame):
                 {"dupes": 1, "times": train_run, "extra": "", "hide_stars": []},
             ]
             if cur['last']:
-                # Hold on the final frame for a while
-                steps.append({"dupes": 300, "times": train_run[-1:], "extra": "", "hide_stars": []})
+                if train is not None and train['loops']:
+                    # On the final day the train keeps going around the track, so show it 
+                    # doing that, for whole laps, ending where the lap starts again
+                    laps = math.ceil(30 / train['duration'])
+                    steps[-1]['times'] = train_run[:-1]
+                    steps.append({"dupes": 1, "times": get_train_times(train['duration'], train['duration'] * (laps + 1)), "extra": "", "hide_stars": []})
+                else:
+                    # Hold on the final frame for a while
+                    steps.append({"dupes": 300, "times": train_run[-1:], "extra": "", "hide_stars": []})
             day += 1
 
         for step in steps:

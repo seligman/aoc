@@ -7,3 +7,4 @@ The Solutions themselves are in the `Puzzles` folder.  They're meant to be run w
 Some visualizations for your viewing pleasure:
 
 * Day 4: [Bumping through the maze](https://youtu.be/CjYnbid_64o)
+* [Animating the calendar itself](https://youtu.be/eA1ory09hc4)
