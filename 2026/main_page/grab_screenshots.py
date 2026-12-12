@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-from datetime import datetime, timedelta
 from urllib.parse import urljoin
 from urllib.request import urlopen, urlretrieve
 import code
@@ -9,36 +8,60 @@ import os
 import re
 import subprocess
 import sys
-import time
 import shutil
-if sys.version_info >= (3, 11): from datetime import UTC
-else: import datetime as datetime_fix; UTC=datetime_fix.timezone.utc
 
-def save_screenshot(msg, driver, path, to_grab, files):
+def save_screenshot(msg, driver, path, times, files):
     from selenium.webdriver.common.by import By # type: ignore
-    from selenium.webdriver.common.keys import Keys # type: ignore
 
+    # times is a list of positions, in seconds, in the train's animation to grab a 
+    # frame at.  None means to just grab the page as-is.
     original_size = driver.get_window_size()
     required_width = max(driver.execute_script('return document.body.parentNode.scrollWidth'), 900)
     required_height = max(driver.execute_script('return document.body.parentNode.scrollHeight'), 900)
     driver.set_window_size(required_width, required_height)
     body = driver.find_element(By.TAG_NAME, "body")
-    next = None
-    start = datetime.now(UTC).replace(tzinfo=None)
-    for i in range(to_grab):
-        if next is not None:
-            now = datetime.now(UTC).replace(tzinfo=None)
-            if now < next:
-                time.sleep((next - now).total_seconds())
+    for i, at in enumerate(times):
+        if at is not None:
+            # Pause the train's animation, and move it to the exact point we want, this
+            # means the frames don't depend on how long it takes to grab a screenshot
+            driver.execute_script("""
+                var at = arguments[0];
+                document.getAnimations().forEach(function(anim) {
+                    anim.pause();
+                    anim.currentTime = at;
+                });
+            """, at * 1000)
         files.append(os.path.join(path, f"temp_{i:04d}.png"))
-        now = datetime.now(UTC).replace(tzinfo=None)
-        print(f"{(now - start).total_seconds():8.4f}: {msg}: Saving {files[-1]}...")
-        if next is None:
-            next = start + timedelta(seconds=0.1)
-        else:
-            next += timedelta(seconds=0.1)
+        print(f"{msg}: Saving {files[-1]}" + ("" if at is None else f" at {at:.3f}s") + "...")
         body.screenshot(files[-1])
     driver.set_window_size(original_size['width'], original_size['height'])
+
+def get_train_info(fn):
+    # Returns the length of the train's animation in seconds, and a dictionary of 
+    # when the engine first arrives at each numbered spot on the track
+    with open(fn, "rt") as f:
+        html = f.read()
+    m = re.search(r"#train > div \{[^}]*animation-duration: *(?P<dur>[0-9.]+)s", html)
+    if m is None:
+        return None
+    duration = float(m["dur"])
+    arrives = {}
+    for m in re.finditer(r"@keyframes anim-t(?P<spot>[0-9]+)e\{(?P<frames>.*?\})\}", html):
+        for frame in re.finditer(r"(?P<at>[0-9.%,]+)\{visibility:visible;\}", m["frames"]):
+            arrives[int(m["spot"])] = min(float(x.rstrip("%")) for x in frame["at"].split(",")) * duration / 100
+    if len(arrives) == 0:
+        return None
+    return {"duration": duration, "arrives": arrives, "last": max(arrives)}
+
+def get_train_times(start, stop, fps=10):
+    # All of the times between start and stop, always ending exactly on stop
+    ret = []
+    i = 0
+    while start + i / fps < stop:
+        ret.append(start + i / fps)
+        i += 1
+    ret.append(stop)
+    return ret
 
 def make_animation():
     make_animation_runner(False)
@@ -127,7 +150,6 @@ def make_animation_worker(single_frame):
     options.add_argument("--force-device-scale-factor=1")
     driver = webdriver.Chrome(options=options)
     driver.set_window_size(1000, 1000)
-    now = datetime.now(UTC).replace(tzinfo=None)
 
     todo = []
     for cur in sorted(os.listdir("aoc")):
@@ -149,35 +171,43 @@ def make_animation_worker(single_frame):
         todo[0]['single'] = True
 
     day = 1
+    # The last spot on the track the train made it to on the previous page
+    last_spot = None
     for cur in todo:
         print(f"Working on {cur['fn']}")
 
+        # Figure out where the train is on this page.  It starts where the previous
+        # page left off, so it looks like it drives along the track as it's built up.
+        train = get_train_info(os.path.join(os.path.split(__file__)[0], "aoc", cur['fn']))
+        if train is None:
+            train_start, train_run = None, [None]
+        else:
+            train_start = train['arrives'].get(last_spot, 0)
+            train_run = get_train_times(train_start, train['duration'])
+            last_spot = train['last']
+
         if cur['single']: 
             steps = [
-                {"dupes": 1, "frames": 1, "extra": "", "hide_stars": []},
+                {"dupes": 1, "times": train_run[-1:], "extra": "", "hide_stars": []},
             ]
         elif cur['first']:
             steps = [
-                {"dupes": 10, "frames": 1, "extra": "00:00:05", "hide_stars": []},
-                {"dupes": 10, "frames": 1, "extra": "00:00:04", "hide_stars": []},
-                {"dupes": 10, "frames": 1, "extra": "00:00:03", "hide_stars": []},
-                {"dupes": 10, "frames": 1, "extra": "00:00:02", "hide_stars": []},
-                {"dupes": 10, "frames": 1, "extra": "00:00:01", "hide_stars": []},
+                {"dupes": 10, "times": [None], "extra": "00:00:05", "hide_stars": []},
+                {"dupes": 10, "times": [None], "extra": "00:00:04", "hide_stars": []},
+                {"dupes": 10, "times": [None], "extra": "00:00:03", "hide_stars": []},
+                {"dupes": 10, "times": [None], "extra": "00:00:02", "hide_stars": []},
+                {"dupes": 10, "times": [None], "extra": "00:00:01", "hide_stars": []},
             ]
-        elif cur['last']:
-            steps = [
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": [(day, 1), (day, 2)]},
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": [(day, 2)]},
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": []},
-                {"dupes": 1, "frames": 600, "extra": "", "hide_stars": []},
-            ]
-            day += 1
         else:
             steps = [
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": [(day, 1), (day, 2)]},
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": [(day, 2)]},
-                {"dupes": 3, "frames": 1, "extra": "", "hide_stars": []},
+                {"dupes": 3, "times": [train_start], "extra": "", "hide_stars": [(day, 1), (day, 2)]},
+                {"dupes": 3, "times": [train_start], "extra": "", "hide_stars": [(day, 2)]},
+                {"dupes": 3, "times": [train_start], "extra": "", "hide_stars": []},
+                {"dupes": 1, "times": train_run, "extra": "", "hide_stars": []},
             ]
+            if cur['last']:
+                # Hold on the final frame for a while
+                steps.append({"dupes": 300, "times": train_run[-1:], "extra": "", "hide_stars": []})
             day += 1
 
         for step in steps:
@@ -218,7 +248,7 @@ def make_animation_worker(single_frame):
             if right > crop_x + 1 or bottom > crop_y + 1:
                 raise Exception(f"{cur['fn']}: Calendar is {right:.0f}x{bottom:.0f}, which doesn't fit in the {crop_x}x{crop_y} frame!")
 
-            save_screenshot(f"{cur['fn']} {step['extra']} {step['hide_stars']}", driver, "screenshots", step['frames'], files)
+            save_screenshot(f"{cur['fn']} {step['extra']} {step['hide_stars']}", driver, "screenshots", step['times'], files)
             
             os.unlink(os.path.join(os.path.split(__file__)[0], "aoc", "_temp_.html"))
 
@@ -240,9 +270,7 @@ def make_animation_worker(single_frame):
     if os.path.isfile(os.path.join("animated.mp4")):
         os.unlink(os.path.join("animated.mp4"))
     
-    if single_frame:
-        time.sleep(1)
-    else:
+    if not single_frame:
         subprocess.check_call([
             "ffmpeg", 
             "-framerate", "10",
