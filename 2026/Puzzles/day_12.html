@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en-us">
+<head>
+<meta charset="utf-8"/>
+<title>Advent of Code 2026</title>
+<!--[if lt IE 9]><script src="html5.js"></script><![endif]-->
+<link href='SourceCodePro.css' rel='stylesheet' type='text/css'>
+<link rel="stylesheet" type="text/css" href="style.css"/>
+<link rel="stylesheet alternate" type="text/css" href="highcontrast.css?0" title="High Contrast"/>
+<link rel="shortcut icon" href="favicon.png"/>
+</head><body>
+<main>
+<style>article *[title]{border-bottom:1px dotted #ffff66;}</style><article class="day-desc"><h2>--- Day 12: Unfathomable Workshop ---</h2><p>At long last, the very long train rolls into the station outside Santa's workshop. The only thing left to do is to bring all the supplies you've collected inside. One of the workshop Elves asks if you could please just bring everything to the receiving department in the back of the workshop so that it can be sorted.</p>
+<p>Before you can grab anything from the train, another Elf hands you a schematic of the workshop (your puzzle input). The fact that it's a schematic and not a map is already cause for concern; apparently, you can't actually run an operation of this scale in a normal workshop, and so some recent discoveries in <a href="/2019/day/20">space-warping technology</a> have been implemented.</p>
+<p>The schematic describes different types of <em>rooms</em>; each room type has a single-character name and can be deployed any number of times in either <em>recursive</em> mode (shown first after each room name) or <em>mundane</em> mode (shown second after each room name).</p>
+<p>A room deployed in <em>recursive</em> mode acts like a template which is automatically filled with other rooms. The diagram consists of a square grid of characters; each character corresponds to the name of a type of room to deploy in that position.</p>
+<p>A room deployed in <em>mundane</em> mode takes on the shape shown in the second diagram below the room's name. The diagram consists of a square grid of either walls (<code>#</code>) or empty space (<code>.</code>). Every room deployed in mundane mode has a single opening along each of its four outer walls; these act as doorways through which adjacent rooms can be accessed.</p>
+<p>For example:</p>
+<pre><code>Room "T":
+
+92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+
+##.##
+##..#
+..#..
+#...#
+##.##
+
+
+Room "t":
+
+t9tt9
+9t2tt
+t9t9t
+tt22t
+9tt29
+
+##.##
+##..#
+..#..
+#..##
+##.##
+
+
+Room "9":
+
+92229
+ttt9t
+t2ttt
+t9t29
+9tt9t
+
+##.##
+###.#
+..#..
+#.###
+##.##
+
+
+Room "2":
+
+92299
+222t2
+222t2
+9t222
+29229
+
+##.##
+#..##
+..#..
+##..#
+##.##
+</code></pre>
+<p>In both this example and your actual input, the entire workshop consists of a single instance of room <code>T</code> (room names are case-sensitive) deployed in recursive mode.</p>
+<p>If you were to immediately deploy (in mundane mode) each room requested by room <code>T</code>, room <code>T</code>'s 5x5 map of room names would expand into a 25x25 map of walls and floors:</p>
+<pre><code>##.####.####.####.####.##
+###.##..####..###..####.#
+..#....#....#....#....#..
+#.#####..##..###..###.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+#..#####.##..#####.###..#
+..#....#....#....#....#..
+##..##.#####..##.####..##
+##.####.####.####.####.##
+##.####.####.####.####.##
+##..###..###..##..####..#
+..#....#....#....#....#..
+#...##...##..####..##...#
+##.####.####.####.####.##
+##.####.####.####.####.##
+##..###..###..##..#####.#
+..#....#....#....#....#..
+#..###..###..####..##.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+###.####.###..####.###..#
+..#....#....#....#....#..
+#.####.####..###.####..##
+##.####.####.####.####.##
+</code></pre>
+<p>You can enter the workshop by <em>starting on any empty space in the leftmost column</em>. The receiving department in the back of the workshop can be reached by <em>ending on any empty space in the rightmost column</em>. Because many items from the train are quite heavy, you'll need to find the path that takes the <em>fewest steps</em>; because many items from the train are quite bulky, you can only step <em>up, down, left, or right</em>.</p>
+<p>In the above map, the fewest steps to start on the leftmost column and reach the rightmost column is <code>40</code>. One way to do that is marked here with the starting position as <code>S</code> and each step taken as <code>O</code>:</p>
+<pre><code>##.####.####.####.####.##
+###.##..####..###..####.#
+..#....#....#....#....#..
+#.#####..##..###..###.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+#..#####.##..#####.###..#
+..#....#....#....#....#..
+##..##.#####..##.####..##
+##.####.####.####.####.##
+##.####.####.####.####.##
+##..###..###..##..####..#
+<em>SO</em>#<em>OOOO</em>#<em>OOOO</em>#....#<em>OOOO</em>#<em>OO</em>
+#<em>OOO</em>##<em>OOO</em>##<em>OO</em>####<em>OO</em>##<em>OOO</em>#
+##.####.####<em>O</em>####<em>O</em>####.##
+##.####.####<em>O</em>####<em>O</em>####.##
+##..###..###<em>OO</em>##<em>OO</em>#####.#
+..#....#....#<em>OOOO</em>#....#..
+#..###..###..####..##.###
+##.####.####.####.####.##
+##.####.####.####.####.##
+###.####.###..####.###..#
+..#....#....#....#....#..
+#.####.####..###.####..##
+##.####.####.####.####.##
+</code></pre>
+<p>However, this alone wouldn't give the workshop enough space. Instead, you'll need to first perform <em>recursive expansion</em>.</p>
+<p>To perform recursive expansion, replace each room name in your current map with an entire copy of that room deployed in recursive mode. Because you start with a recursive deployment of room <code>T</code>, your initial map (before any recursive expansions have been performed) consists of the first diagram immediately below <code>Room "T":</code> in your schematic.</p>
+<p>So, in this example, you would start with this map:</p>
+<pre><code>92tt9
+2929t
+TTt2T
+ttt29
+99t9t
+</code></pre>
+<p>After a single recursive expansion, you would have this much larger map:</p>
+<pre><code>9222992299t9tt9t9tt992229
+ttt9t222t29t2tt9t2ttttt9t
+t2ttt222t2t9t9tt9t9tt2ttt
+t9t299t222tt22ttt22tt9t29
+9tt9t292299tt299tt299tt9t
+92299922299229992229t9tt9
+222t2ttt9t222t2ttt9t9t2tt
+222t2t2ttt222t2t2tttt9t9t
+9t222t9t299t222t9t29tt22t
+292299tt9t292299tt9t9tt29
+92tt992tt9t9tt99229992tt9
+2929t2929t9t2tt222t22929t
+TTt2TTTt2Tt9t9t222t2TTt2T
+ttt29ttt29tt22t9t222ttt29
+99t9t99t9t9tt292922999t9t
+t9tt9t9tt9t9tt99229992229
+9t2tt9t2tt9t2tt222t2ttt9t
+t9t9tt9t9tt9t9t222t2t2ttt
+tt22ttt22ttt22t9t222t9t29
+9tt299tt299tt29292299tt9t
+9222992229t9tt992229t9tt9
+ttt9tttt9t9t2ttttt9t9t2tt
+t2tttt2tttt9t9tt2tttt9t9t
+t9t29t9t29tt22tt9t29tt22t
+9tt9t9tt9t9tt299tt9t9tt29
+</code></pre>
+<p>To get the final map, after all recursive expansions have been performed, you will still need to perform the final step of deploying all rooms shown in your map in <em>mundane mode</em>. In the above example, performing a single recursive expansion leaves you with a 25x25 map; deploying all of those rooms in mundane mode would then leave you with a 125x125 map! Merely the <em>top-left corner</em> of that map is shown here:</p>
+<pre><code>##.####.####.####.####.####.####.####.####.####.####.####.####.####.## --&gt;
+###.##..###..###..#####.####.##..###..#####.####.###..####.###..###..#
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#.#####..###..###..##.####.#####..###..##.####.####..###.####..###..##
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   M
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   o
+##..###..###..####.###..##..###..###..####..##..#####.###..##..####..#   r
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..   e
+#..###..###..###.####..####..###..###..##..####..##.####..####..##..##
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   m
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   a
+##..##..####..###..###..##..###..###..####..##..####..####.###..####.#   p
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#..####..##..###..###..####..###..###..##..####..##..###.####..###.###   t
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   h
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   i
+##..####.###..##..#####.####.###..##..###..###..####..###..##..###..##   s
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#..###.####..####..##.####.####..####..###..###..##..###..####..###..#   w
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   a
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   y
+###.###..###..####.###..##..#####.##..###..#####.####.###..###..##..##   !
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#.####..###..###.####..####..##.#####..###..##.####.####..###..####..#
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.## --&gt;
+                                                                      
+|                                                                    |
+V                         More map this way!                         V
+</code></pre>
+<p>Of course, this is <em>still</em> not enough space. Instead, you will need to start with a recursive deployment of room <code>T</code>, perform a total of <em>eight</em> recursive expansions, and then deploy every room in mundane mode.</p>
+<p>In this example, after no recursive expansions you would be left with a 25x25 map, after one recursive expansion you would be left with a 125x125 map, but after <em>all eight</em> recursive expansions you would be left with a 9765625x9765625 map!</p>
+<p>Merely the <em>top-left corner</em> of that massive map is shown here:</p>
+<pre><code>##.####.####.####.####.####.####.####.####.####.####.####.####.####.## --&gt;
+###.##..###..###..#####.####.##..###..#####.####.####.##..###..#####.#
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#.#####..###..###..##.####.#####..###..##.####.####.#####..###..##.###
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   M
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   o
+##..###..###..####.###..##..###..###..####..##..###..###..###..####..#   r
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..   e
+#..###..###..###.####..####..###..###..##..####..###..###..###..##..##
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   m
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   a
+##..##..####..###..###..##..###..###..####..##..###..###..###..####..#   p
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#..####..##..###..###..####..###..###..##..####..###..###..###..##..##   t
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   h
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   i
+##..####.###..##..#####.####.###..##..###..###..#####.###..##..###..##   s
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#..###.####..####..##.####.####..####..###..###..##.####..####..###..#   w
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   a
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##   y
+###.###..###..####.###..##..#####.##..###..#####.##..#####.##..###..##   !
+..#....#....#....#....#....#....#....#....#....#....#....#....#....#..
+#.####..###..###.####..####..##.#####..###..##.#####..##.#####..###..#
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.##
+##.####.####.####.####.####.####.####.####.####.####.####.####.####.## --&gt;
+                                                                      
+|                                                                    |
+V                         More map this way!                         V
+</code></pre>
+<p>Once you have your fully-expanded map, you need to find the fewest steps required to get from any position in the leftmost column (the front door) to any position in the rightmost column (the receiving department). In the above example, this would take <code><em>19472200</em></code> steps.</p>
+<p>Start with a recursive deployment of room <code>T</code>, perform a total of eight recursive expansions, and then deploy every room on your resulting map in mundane mode. Then, <em>what is the fewest steps required to get from any empty space in the leftmost column to any empty space in the rightmost column?</em></p>
+</article>
+<p>Your puzzle answer was <code>936519990086156</code>.</p><article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>As you walk through the rooms of the seemingly-endless workshop, you pass Elves working at all sorts of different stations making all sorts of different presents. It's a good thing you got here when you did; many of them really do seem like they're running low on supplies.</p>
+<p>The Elves making the drum sets and <span title="*you turn to the section on thunderstorms* KABOOM!! Rumble rumble rumble!">weather books</span> are almost out of <em>thunder</em>.</p>
+<p>The Elves making the candles and soaps are short on <em>petrichor</em>.</p>
+<p>The Elves making the science kits, computers, and magic wands are clearly in need of more <em>neutrinos</em>, <em>magic smoke</em>, and <em>pixie dust</em>.</p>
+<p>The Elves making the dice for board games and tabletop role-playing games seem certain that they have no more <em>quantum uncertainty</em>.</p>
+<p>The Elves making the very cool math and art projects are clearly lacking enough <em>parabolas</em> and <em>pi</em>.
+<p>There is even a group of Elves making fancy sensors, clocks, and memory units out of their limited stash of <em>time crystals</em>!</p>
+<p>You and the Elves from the train finally reach the receiving department after walking for what feels like forever. As you look around the department, it seems like the one thing they have plenty of is <em>Christmas magic</em>. You just need to deliver everything else.</p>
+</article>
+<form method="post" action="12/answer"><input type="hidden" name="level" value="2"/><input type="hidden" name="answer" value="0"/><p>If you like, you can <input type="submit" value="[Deliver The Supplies Again]"/>.</p></form>
+<p class="day-success">Both parts of this puzzle are complete! They provide two gold stars: **</p>
+<p>At this point, all that is left is for you to <a href="/2026">admire your Advent calendar</a>.</p>
+<p>If you still want to see it, you can <a href="12/input" target="_blank">get your puzzle input</a>.</p>
+<p>You can also <span class="share">[Share<span class="share-content">on
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+%22Unfathomable+Workshop%22+%2D+Day+12+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F12" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+%22Unfathomable+Workshop%22+%2D+Day+12+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F12&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+%22Unfathomable+Workshop%22+%2D+Day+12+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F12';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+></span>]</span> this puzzle.</p>
+</main></body></html>
