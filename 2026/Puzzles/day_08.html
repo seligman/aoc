@@ -10,7 +10,7 @@
 <link rel="shortcut icon" href="favicon.png"/>
 </head><body>
 <main>
-<article class="day-desc"><h2>--- Day 8: Word Pass ---</h2><p>This mountain pass is the only entrance to a large underground <em>neutrino</em> <a href="https://en.wikipedia.org/wiki/Neutrino_detector" target="_blank">collector</a>, and so the Elves made sure to put a dedicated train station here for easy neutrino transportation.</p>
+<style>article *[title]{border-bottom:1px dotted #ffff66;}</style><article class="day-desc"><h2>--- Day 8: Word Pass ---</h2><p>This mountain pass is the only entrance to a large underground <em>neutrino</em> <a href="https://en.wikipedia.org/wiki/Neutrino_detector" target="_blank">collector</a>, and so the Elves made sure to put a dedicated train station here for easy neutrino transportation.</p>
 <p>To access the facility, you need to know a special word which acts as the password for the pass. The pass password word used to be too easy to guess, so now the Elves instead generate it <span title="I had no idea an algorithm could provide negative bits of security.">anticryptographically</span> from a <em>seed</em> and some <em>parameters</em> (your puzzle input). Once generated, you can pass the pass password word challenge by passing the pass password word to the pass facility warden.</p>
 <p>The <em>seed</em> is a small string of letters that act as the starting point for the string extension algorithm. The algorithm lets you generate a much longer string of letters from the seed. The <em>parameters</em> tell you which letters in the much longer string are the actual password.</p>
 <p>The algorithm extends the seed into a much longer string over a series of <em>steps</em>. Each step takes the string from the previous step as input and produces a new, longer string. (On step 1, there is no previous step, and so its input is the seed.)</p>
@@ -84,8 +84,7 @@ abcdeacbedccaedebcaecdebcaaccdebcdeaccdebbedeaccdeacbedeaccdceacbedeacc
 <p>So, in this example, the password is <code><em>dceacbed</em></code>.</p>
 <p>Using the seed, password start, and password length given to you by the Elves, <em>what is the password?</em></p>
 </article>
-<p>Your puzzle answer was <code>mfbscpmknbskmfbs</code>.</p><p class="day-success">The first half of this puzzle is complete! It provides one gold star: *</p>
-<article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>The pass facility warden says the pass password word does not pass. The Elves look worried for a moment, but then realize they forgot to tell you about a recent change to the security protocol:</p>
+<p>Your puzzle answer was <code>mfbscpmknbskmfbs</code>.</p><article class="day-desc"><h2 id="part2">--- Part Two ---</h2><p>The pass facility warden says the pass password word does not pass. The Elves look worried for a moment, but then realize they forgot to tell you about a recent change to the security protocol:</p>
 <p>You need to add <code>100000000000000</code> to the "Password start" value.</p>
 <p>So, using the same example as before:</p>
 <pre><code>Seed: abcde
@@ -95,11 +94,12 @@ Password length: 8
 <p>The actual password start value you would need to use in this example is <code>100000000000060</code>. After running the string extension algorithm a bit longer, you can find the correct password in the extended string by looking at the 8 letters starting with the 100000000000060th letter: <code><em>edebcaac</em></code>.</p>
 <p>Add <code>100000000000000</code> to your password start. <em>What is the new password?</em></p>
 </article>
-<form method="post" action="8/answer"><input type="hidden" name="level" value="2"/><p>Answer: <input type="text" name="answer" autocomplete="off"/> <input type="submit" value="[Submit]"/></p></form>
-<p>Although it hasn't changed, you can still <a href="8/input" target="_blank">get your puzzle input</a>.</p>
+<p>Your puzzle answer was <code>kcpmmksbnkcpbfmb</code>.</p><p class="day-success">Both parts of this puzzle are complete! They provide two gold stars: **</p>
+<p>At this point, all that is left is for you to <a href="/2026">admire your Advent calendar</a>.</p>
+<p>If you still want to see it, you can <a href="8/input" target="_blank">get your puzzle input</a>.</p>
 <p>You can also <span class="share">[Share<span class="share-content">on
-  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+Part+One+of+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8" target="_blank">Bluesky</a>
-  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+Part+One+of+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
-  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+Part+One+of+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
+  <a href="https://bsky.app/intent/compose?text=I%27ve+completed+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8" target="_blank">Bluesky</a>
+  <a href="https://twitter.com/intent/tweet?text=I%27ve+completed+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026&amp;url=https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8&amp;related=ericwastl&amp;hashtags=AdventOfCode" target="_blank">Twitter</a>
+  <a href="javascript:void(0);" onclick="var ms; try{ms=localStorage.getItem('mastodon.server')}finally{} if(typeof ms!=='string')ms=''; ms=prompt('Mastodon Server?',ms); if(typeof ms==='string' && ms.length){this.href='https://'+ms+'/share?text=I%27ve+completed+%22Word+Pass%22+%2D+Day+8+%2D+Advent+of+Code+2026+%23AdventOfCode+https%3A%2F%2Fadventofcode%2Ecom%2F2026%2Fday%2F8';try{localStorage.setItem('mastodon.server',ms);}finally{}}else{return false;}" target="_blank">Mastodon</a
 ></span>]</span> this puzzle.</p>
 </main></body></html>
