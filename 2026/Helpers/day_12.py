@@ -164,6 +164,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     # through ever larger rooms, then zoom into the very last room to walk out of it
     from PIL import Image, ImageDraw, ImageFont
     from fractions import Fraction
+    import bisect
     import colorsys
     import math
     import os
@@ -179,6 +180,8 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     letter_fade_in, letter_fade_out = (30, 50), (250, 400)
     trail_fade_in, trail_fade_out = (3, 10), (250, 600)
     walker_radius, outline_width = 8, 3
+    detail_depth, path_detail_size = 2, 1.5
+    half = Fraction(1, 2)
 
     background_color = (0, 0, 0)
     line_color = (24, 24, 24)
@@ -214,40 +217,100 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             "w": (origin_x, origin_y + size / 2),
         }[side]
 
+    # The rooms crossed going through a room, along with the step count, relative to
+    # entering the room, that each of them is entered on
+    legs_cache = {}
+    def room_legs(name, level, from_side, to_side, starts=None, ends=None):
+        key = (name, level, from_side, to_side)
+        if starts is not None or key not in legs_cache:
+            template = templates[name]
+            links = level_links[level - 1]
+            if starts is None:
+                doors = macro_doors(template)
+                starts, ends = [doors[from_side]], {doors[to_side]}
+            states = shortest_route(template, links, starts, ends)
+            legs, count = [], 0
+            for (x_pos, y_pos, side), (next_x, next_y, next_side) in zip(states, states[1:]):
+                if (x_pos, y_pos) == (next_x, next_y):
+                    legs.append((x_pos, y_pos, template[x_pos, y_pos], side, next_side, count))
+                    count += links[template[x_pos, y_pos]][(side, next_side)]
+                else:
+                    count += 1
+            if starts is not None:
+                return legs, count
+            legs_cache[key] = (legs, count)
+        return legs_cache[key]
+
+    # The path through a room, relative to its corner and the step it's entered on.
+    # The path follows the real route down "depth" levels of rooms, and cuts straight
+    # through the rooms below that.  Each path starts and ends at the edge of the room,
+    # half a step before and after the door tiles, so paths join up with their neighbors
+    points_cache = {}
+    def room_points(name, level, from_side, to_side, depth):
+        key = (name, level, from_side, to_side, depth)
+        if key not in points_cache:
+            size = room_size(level)
+            cost = level_links[level][name][(from_side, to_side)]
+            points = [door_point(0, 0, size, from_side) + (-half,)]
+            if level == 0:
+                points += [(x_pos + 0.5, y_pos + 0.5, index) for index, (x_pos, y_pos) in enumerate(mundane_route(layouts[name], from_side, to_side))]
+            elif depth == 0:
+                points.append((size / 2, size / 2, Fraction(cost, 2)))
+            else:
+                child_size = size // room_count
+                for x_pos, y_pos, child_name, side, next_side, start in room_legs(name, level, from_side, to_side)[0]:
+                    for point_x, point_y, point_count in room_points(child_name, level - 1, side, next_side, depth - 1):
+                        point = (x_pos * child_size + point_x, y_pos * child_size + point_y, start + point_count)
+                        if point != points[-1]:
+                            points.append(point)
+            points.append(door_point(0, 0, size, to_side) + (cost + half,))
+            points_cache[key] = points
+        return points_cache[key]
+
+    def move_points(points, origin_x, origin_y, count):
+        return [(origin_x + point_x, origin_y + point_y, count + point_count) for point_x, point_y, point_count in points]
+
     # Find the route through a room, each leg of a route crosses one of the rooms inside
-    # of it, and knows the step count at each point it goes through
+    # of it, and has the path through that room in increasing levels of detail
     def build_route(name, level, origin_x, origin_y, from_side, to_side, count, starts=None, ends=None):
         size = room_size(level)
         route = {"name": name, "level": level, "origin": (origin_x, origin_y), "size": size, "legs": [], "children": {}, "start": count}
         if level == 0:
-            cells = mundane_route(layouts[name], from_side, to_side)
-            route["legs"].append({"points": [(origin_x + x_pos + 0.5, origin_y + y_pos + 0.5, count + index) for index, (x_pos, y_pos) in enumerate(cells)]})
-            route["end"] = count + len(cells) - 1
-            return route
-        template = templates[name]
-        links = level_links[level - 1]
-        child_size = size // room_count
-        if starts is None:
-            doors = macro_doors(template)
-            starts, ends = [doors[from_side]], {doors[to_side]}
-        states = shortest_route(template, links, starts, ends)
-        for (x_pos, y_pos, side), (next_x, next_y, next_side) in zip(states, states[1:]):
-            if (x_pos, y_pos) == (next_x, next_y):
-                cost = links[template[x_pos, y_pos]][(side, next_side)]
+            points = move_points(room_points(name, 0, from_side, to_side, 0), origin_x, origin_y, count)
+            route["legs"].append({"detail": [points] * (detail_depth + 1)})
+            route["end"] = count + level_links[0][name][(from_side, to_side)]
+        else:
+            child_size = size // room_count
+            legs, cost = room_legs(name, level, from_side, to_side, starts, ends)
+            for x_pos, y_pos, child_name, side, next_side, start in legs:
                 child_x, child_y = origin_x + x_pos * child_size, origin_y + y_pos * child_size
                 route["legs"].append({
-                    "name": template[x_pos, y_pos], "origin": (child_x, child_y), "from": side, "to": next_side, "start": count,
-                    "points": [
-                        door_point(child_x, child_y, child_size, side) + (count,),
-                        (child_x + child_size / 2, child_y + child_size / 2, count + Fraction(cost, 2)),
-                        door_point(child_x, child_y, child_size, next_side) + (count + cost,),
-                    ],
+                    "name": child_name, "origin": (child_x, child_y), "from": side, "to": next_side,
+                    "start": count + start, "end": count + start + level_links[level - 1][child_name][(side, next_side)],
+                    "detail": [move_points(room_points(child_name, level - 1, side, next_side, depth), child_x, child_y, count + start) for depth in range(detail_depth + 1)],
                 })
-                count += cost
-            else:
-                count += 1
-        route["end"] = count
+            route["end"] = count + cost
+        # The full path at the most detail, to find where the walker is
+        route["path"] = []
+        for leg in route["legs"]:
+            for point in leg["detail"][-1]:
+                if not route["path"] or point != route["path"][-1]:
+                    route["path"].append(point)
+        for leg in route["legs"]:
+            leg["counts"] = [[point[2] for point in points] for points in leg["detail"]]
+        route["counts"] = [point[2] for point in route["path"]]
         return route
+
+    # Where along a path the walker is at a given step, and how many of the points it's passed
+    def path_position(points, counts, count):
+        index = bisect.bisect_right(counts, count)
+        if index == 0:
+            return index, points[0][:2]
+        if index == len(points):
+            return index, points[-1][:2]
+        (start_x, start_y, start_count), (end_x, end_y, end_count) = points[index - 1], points[index]
+        part = float((count - start_count) / (end_count - start_count))
+        return index, (start_x + (end_x - start_x) * part, start_y + (end_y - start_y) * part)
 
     workshop = templates["T"]
     last = workshop.width() - 1
@@ -265,7 +328,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             parent = chain[-1]
             leg = parent["legs"][leg_index]
             child = build_route(leg["name"], parent["level"] - 1, *leg["origin"], leg["from"], leg["to"], leg["start"])
-            if child["end"] != leg["points"][-1][2]:
+            if child["end"] != leg["end"]:
                 raise Exception("The route through a room doesn't match its cost!")
             parent["children"][leg_index % len(parent["legs"])] = child
             chain.append(child)
@@ -298,33 +361,40 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
         for frame in range(1, frames + 1):
             plan.append((view, start + Fraction(end - start) * frame / frames, chain))
 
-    # Zoom in to the first mundane room and walk through it
-    hold(room_view(top), 0, first_chain, start_hold_frames)
+    # Zoom in to the first mundane room and walk through it, starting at the edge of the
+    # workshop, half a step before the first tile
+    count = -half
+    hold(room_view(top), count, first_chain, start_hold_frames)
     for parent, child in zip(first_chain, first_chain[1:]):
-        zoom(room_view(parent), room_view(child), 0, first_chain, zoom_frames)
-        hold(room_view(child), 0, first_chain, settle_frames)
+        zoom(room_view(parent), room_view(child), count, first_chain, zoom_frames)
+        hold(room_view(child), count, first_chain, settle_frames)
     bottom = first_chain[-1]
-    walk(room_view(bottom), bottom["start"], bottom["end"], first_chain, (bottom["end"] - bottom["start"]) * frames_per_step)
+    walk(room_view(bottom), count, bottom["end"] + half, first_chain, (bottom["end"] - bottom["start"] + 1) * frames_per_step)
+    count = bottom["end"] + half
 
     # Then zoom out, finishing off the route through each room on the way
     for child, parent in zip(first_chain[::-1], first_chain[-2::-1]):
-        zoom(room_view(child), room_view(parent), child["end"], first_chain, zoom_frames)
-        target = parent["end"] if parent is not top else last_chain[1]["start"]
-        if target > child["end"]:
-            walk(room_view(parent), child["end"], target, last_chain if parent is top else first_chain, walk_frames)
+        zoom(room_view(child), room_view(parent), count, first_chain, zoom_frames)
+        target = parent["end"] + half if parent is not top else last_chain[1]["start"]
+        if target > count:
+            walk(room_view(parent), count, target, last_chain if parent is top else first_chain, walk_frames)
+            count = target
 
-    # And zoom back in to the last mundane room to walk out of the workshop
+    # And zoom back in to the last mundane room to walk out of the workshop, ending at 
+    # the edge of the workshop, half a step after the last tile
     for parent, child in zip(last_chain, last_chain[1:]):
-        zoom(room_view(parent), room_view(child), child["start"], last_chain, zoom_frames)
+        zoom(room_view(parent), room_view(child), count, last_chain, zoom_frames)
         if child["level"] > 0:
-            if child["legs"][-1]["start"] > child["start"]:
-                walk(room_view(child), child["start"], child["legs"][-1]["start"], last_chain, walk_frames)
+            if child["legs"][-1]["start"] > count:
+                walk(room_view(child), count, child["legs"][-1]["start"], last_chain, walk_frames)
+                count = child["legs"][-1]["start"]
         else:
-            hold(room_view(child), child["start"], last_chain, settle_frames)
-            walk(room_view(child), child["start"], child["end"], last_chain, (child["end"] - child["start"]) * frames_per_step)
-    hold(room_view(last_chain[-1]), answer, last_chain, start_hold_frames)
-    zoom(room_view(last_chain[-1]), room_view(top), answer, last_chain, final_zoom_frames)
-    hold(room_view(top), answer, last_chain, end_hold_frames)
+            hold(room_view(child), count, last_chain, settle_frames)
+            walk(room_view(child), count, child["end"] + half, last_chain, int((child["end"] - count + 1) * frames_per_step))
+            count = child["end"] + half
+    hold(room_view(last_chain[-1]), count, last_chain, start_hold_frames)
+    zoom(room_view(last_chain[-1]), room_view(top), count, last_chain, final_zoom_frames)
+    hold(room_view(top), count, last_chain, end_hold_frames)
 
     canvas_size = view_size * supersample
     font_cache = {}
@@ -415,26 +485,30 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             amount = fade(cell, *trail_fade_in) * (1 - fade(cell, *trail_fade_out))
             if amount <= 0:
                 continue
-            width = max(1, round(min(6, max(1.5, cell * 0.2)) * supersample))
-            location = None
+            # Show as much detail of the path as will be visible
+            depth = 0
+            while depth < detail_depth and cell / room_count ** (depth + 1) >= path_detail_size:
+                depth += 1
+            width = max(1, round(min(6, max(1.5, cell * 0.2 / room_count ** depth)) * supersample))
             for leg_index, leg in enumerate(route["legs"]):
                 leg_amount = amount
                 if leg_index in route["children"]:
                     leg_amount *= 1 - fade(cell / room_count, *trail_fade_in)
-                walked = []
-                for (start_x, start_y, start_count), (end_x, end_y, end_count) in zip(leg["points"], leg["points"][1:]):
-                    if count >= start_count:
-                        if not walked:
-                            walked.append(to_pixels(start_x, start_y))
-                        part = min(1, float((count - start_count) / (end_count - start_count)))
-                        walked.append(to_pixels(start_x + (end_x - start_x) * part, start_y + (end_y - start_y) * part))
-                        if location is None or count <= end_count:
-                            location = (start_x + (end_x - start_x) * part, start_y + (end_y - start_y) * part)
-                if leg_amount > 0:
-                    overlay_drawer.line([to_pixels(x_pos, y_pos) for x_pos, y_pos, _ in leg["points"]], trail_color + (round(130 * leg_amount),), width=max(1, width // 2), joint="curve")
-                    if len(walked) >= 2:
-                        overlay_drawer.line(walked, trail_color + (round(255 * leg_amount),), width=width, joint="curve")
-            if location is not None and route["start"] <= count <= route["end"]:
+                if leg_amount <= 0:
+                    continue
+                points = leg["detail"][depth]
+                pixels = [to_pixels(x_pos, y_pos) for x_pos, y_pos, _ in points]
+                index, location = path_position(points, leg["counts"][depth], count)
+                walked = pixels[:index] + [to_pixels(*location)] if index > 0 else []
+                # A dark edge under the lines, so they stand out from the rooms
+                overlay_drawer.line(pixels, background_color + (round(110 * leg_amount),), width=max(1, width // 2) + 2 * supersample, joint="curve")
+                if len(walked) >= 2:
+                    overlay_drawer.line(walked, background_color + (round(160 * leg_amount),), width=width + 2 * supersample, joint="curve")
+                overlay_drawer.line(pixels, trail_color + (round(130 * leg_amount),), width=max(1, width // 2), joint="curve")
+                if len(walked) >= 2:
+                    overlay_drawer.line(walked, trail_color + (round(255 * leg_amount),), width=width, joint="curve")
+            if route["start"] - half <= count <= route["end"] + half:
+                location = path_position(route["path"], route["counts"], count)[1]
                 if walker is None:
                     walker = location
                 else:
@@ -451,7 +525,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
         if walker is not None:
             walker_x, walker_y = to_pixels(*walker)
             radius = walker_radius * supersample
-            drawer.ellipse((walker_x - radius, walker_y - radius, walker_x + radius, walker_y + radius), done_color if count == answer else walker_color, background_color, supersample)
+            drawer.ellipse((walker_x - radius, walker_y - radius, walker_x + radius, walker_y + radius), done_color if count >= answer else walker_color, background_color, supersample)
 
         frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
         frame.paste(canvas, (view_left * supersample, view_top * supersample))
@@ -478,7 +552,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
         pixel_x = panel_left * supersample
         frame_drawer.text((pixel_x, baseline - counter_size - 20 * supersample), "Steps", text_color, font=label_font, anchor="ls")
         frame_drawer.text((pixel_x, baseline), "~" * counter_digits, ghost_color, font=counter_font, anchor="ls")
-        frame_drawer.text((pixel_x, baseline), text, done_color if count == answer else text_color, font=counter_font, anchor="ls")
+        frame_drawer.text((pixel_x, baseline), text, done_color if count >= answer else text_color, font=counter_font, anchor="ls")
 
         helpers["save_frame"](frame.reduce(supersample), frame_drawer)
 

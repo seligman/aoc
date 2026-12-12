@@ -8,4 +8,4 @@ Some visualizations for your viewing pleasure:
 
 * Day 4: [Bumping through the maze](https://youtu.be/CjYnbid_64o)
 * Day 12: [Powers of 19](https://youtu.be/9GSTsDZ4N3Y)
-* [Animating the calendar itself](https://youtu.be/eA1ory09hc4)
+* [Animating the calendar itself](https://youtu.be/eA1ory09hc4), and with [better detail](https://youtu.be/0zSYNJf7oZ0)
