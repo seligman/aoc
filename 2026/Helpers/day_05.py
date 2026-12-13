@@ -6,13 +6,8 @@ DAY_DESC = 'Day 5: Rhythmic Factory'
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def explore(values, mode, found=None):
     stack = [["0", values, []]]
@@ -88,10 +83,9 @@ def calc(log, values, mode, draw=None):
     return ret
 
 def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     import colorsys
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -113,15 +107,8 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
     done_color = (90, 230, 110)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
     button_color = (40, 40, 40)
     display_edge_color = (70, 70, 70)
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     def on_grid(msg):
         return msg.isdigit() and int(msg) < grid_count * grid_count
@@ -199,15 +186,11 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
     for number in range(grid_count * grid_count):
         base_drawer.rectangle(cell_box(number), dark_cell_color)
 
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
-    test_font = ImageFont.truetype(segment_font_name, 100)
     reached_digits, sum_digits, display_digits = 4, len(str(answer)), 4
     counter_gap = 40
-    counter_size = int(100 * (panel_right - panel_left - counter_gap) * supersample / test_font.getlength("~" * (reached_digits + sum_digits)))
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(draw.segment_font_size((panel_right - panel_left - counter_gap) * supersample, reached_digits + sum_digits))
     display_left, display_top, display_width, display_height = panel_left, 170, 420, 130
-    display_size = int(100 * (display_width - 60) * supersample / test_font.getlength("~" * display_digits))
-    display_font = ImageFont.truetype(segment_font_name, display_size)
+    display_font = draw.segment_font(draw.segment_font_size((display_width - 60) * supersample, display_digits))
     title_font = helpers["get_font"](40 * supersample / 1.5)
     subtitle_font = helpers["get_font"](20 * supersample / 1.5)
     label_font = helpers["get_font"](26 * supersample / 1.5)
@@ -220,9 +203,6 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
     def scaled(*values):
         return tuple(value * supersample for value in values)
 
-    def draw_counter(drawer, pixel_x, baseline, value, digits, color, font):
-        drawer.text((pixel_x, baseline), "~" * digits, ghost_color, font=font, anchor="ls")
-        drawer.text((pixel_x, baseline), str(value).rjust(digits, "!"), color, font=font, anchor="ls")
 
     def draw_buttons(drawer, active_button):
         columns = 3
@@ -238,11 +218,9 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
 
     def draw_display(drawer, event, color):
         drawer.rounded_rectangle(scaled(display_left, display_top, display_left + display_width, display_top + display_height), 14 * supersample, (12, 12, 12), display_edge_color, 3 * supersample)
-        baseline = (display_top + display_height / 2) * supersample + display_size / 2
+        baseline = (display_top + display_height / 2) * supersample + display_font.size / 2
         pixel_x = (display_left + display_width - 30) * supersample - display_font.getlength("~" * display_digits)
-        drawer.text((pixel_x, baseline), "~" * display_digits, ghost_color, font=display_font, anchor="ls")
-        if event is not None:
-            drawer.text((pixel_x, baseline), str(event[0]).rjust(display_digits, "!"), color, font=display_font, anchor="ls")
+        draw.draw_segment_digits(drawer, (pixel_x, baseline), None if event is None else event[0], display_digits, display_font, color)
 
     def draw_bars(drawer, counts, current_wave):
         drawer.text(scaled(panel_left, bar_top - 20), "New numbers per press", text_color, font=label_font, anchor="ls")
@@ -251,24 +229,24 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
             current = depth == current_wave
             color = text_color if current else dim_color
             if current:
-                drawer.polygon([(panel_left * supersample, middle - 8 * supersample), (panel_left * supersample, middle + 8 * supersample), ((panel_left + 14) * supersample, middle)], text_color)
+                draw.draw_step_pointer(drawer, panel_left * supersample, middle, supersample, text_color)
             drawer.text(((panel_left + 52) * supersample, middle), str(depth), color, font=row_font, anchor="rm")
             if depth > current_wave:
                 continue
             bar_left = (panel_left + 64) * supersample
             bar_width = bar_max_width * supersample * counts[depth] / biggest_wave
-            bar_color = wave_colors[depth] if current else blend(wave_colors[depth], background_color, 0.4)
+            bar_color = wave_colors[depth] if current else draw.blend(wave_colors[depth], background_color, 0.4)
             half_height = (bar_row_height * 0.34) * supersample
             drawer.rectangle((bar_left, middle - half_height, bar_left + max(supersample, bar_width), middle + half_height), bar_color)
             drawer.text((bar_left + bar_width + 10 * supersample, middle), f"{counts[depth]:,}", color, font=row_font, anchor="lm")
 
     def cell_color(event, frame_number):
         age = frame_number - event[4]
-        return blend(flash_color, wave_colors[event[3]], fade(age, flash_frames, cool_frames))
+        return draw.blend(flash_color, wave_colors[event[3]], draw.fade(age, flash_frames, cool_frames))
 
     def hole_amount(number, frame):
         delay = (number // grid_count) / grid_count * hole_sweep_frames
-        return math.sin(math.pi * fade(frame - delay, 0, hole_frames - hole_sweep_frames))
+        return math.sin(math.pi * draw.fade(frame - delay, 0, hole_frames - hole_sweep_frames))
 
     baked = 0
     counts = {depth: 0 for depth in range(last_wave + 1)}
@@ -298,7 +276,7 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
             for number in holes:
                 amount = hole_amount(number, state["holes"])
                 if amount > 0:
-                    drawer.rectangle(cell_box(number), blend(dark_cell_color, hole_color, amount * 0.8))
+                    drawer.rectangle(cell_box(number), draw.blend(dark_cell_color, hole_color, amount * 0.8))
 
         example = events[examples[frame_number]] if state["holes"] is None and examples[frame_number] > 0 else None
         if example is not None:
@@ -320,7 +298,7 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
             subtitle = "Part 2: any number of presses, up to four digits"
         frame_drawer.text(scaled(panel_left, 132), subtitle, dim_color, font=subtitle_font, anchor="ls")
 
-        display_color = blend(wave_colors[example[3]], text_color, 0.35) if example is not None else text_color
+        display_color = draw.blend(wave_colors[example[3]], text_color, 0.35) if example is not None else text_color
         draw_display(frame_drawer, example, display_color)
         draw_buttons(frame_drawer, example[1] if example is not None else None)
         caption_y = display_top + display_height + 36
@@ -337,12 +315,11 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
         baseline = (frame_height - view_top) * supersample
         reached_x = panel_left * supersample
         sum_x = reached_x + counter_font.getlength("~" * reached_digits) + counter_gap * supersample
-        label_y = baseline - counter_size - 20 * supersample
-        frame_drawer.text((reached_x, label_y), "Reached", text_color, font=label_font, anchor="ls")
-        frame_drawer.text((sum_x, label_y), "Part 1 sum" if state["part"] == 1 else "Part 2 sum", text_color, font=label_font, anchor="ls")
-        draw_counter(frame_drawer, reached_x, baseline, counted, reached_digits, text_color, counter_font)
+        label_gap = 20 * supersample
+        draw.draw_labeled_counter(frame_drawer, reached_x, baseline, "Reached", label_font, label_gap, counted, reached_digits, counter_font, text_color)
         finished = (state["part"] == 1 and total == prelude_answer) or (state["part"] == 2 and total == answer)
-        draw_counter(frame_drawer, sum_x, baseline, total, sum_digits, done_color if finished else text_color, counter_font)
+        sum_label = "Part 1 sum" if state["part"] == 1 else "Part 2 sum"
+        draw.draw_labeled_counter(frame_drawer, sum_x, baseline, sum_label, label_font, label_gap, total, sum_digits, counter_font, done_color if finished else text_color)
 
         helpers["save_frame"](frame.reduce(supersample), frame_drawer)
 

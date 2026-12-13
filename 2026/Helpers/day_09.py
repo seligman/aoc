@@ -6,13 +6,8 @@ DAY_DESC = 'Day 9: Peaceful Parlor'
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 TRACE_DIRECTIONS = {
     "|": ((0, -1), (0, 1)),
@@ -99,7 +94,6 @@ def calc(log, values, mode, draw=None):
         for y in grid.y_range():
             if grid[x, y] == ".":
                 possible.append((x, y))
-
 
     while True:
         next_possible = []
@@ -322,9 +316,8 @@ def calc(log, values, mode, draw=None):
     return total
 
 def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -350,29 +343,21 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
     done_color = (90, 230, 110)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
     future_color = (40, 40, 40)
     lit_tint = (255, 246, 224)
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     category_colors = {
         "intact": (200, 132, 66),
         "part one": (182, 188, 198),
         "part two": (82, 204, 196),
     }
-    lit_colors = {category: blend(color, lit_tint, 0.45) for category, color in category_colors.items()}
-    loop_swatch_color = blend(category_colors["intact"], lit_tint, 0.7)
+    lit_colors = {category: draw.blend(color, lit_tint, 0.45) for category, color in category_colors.items()}
+    loop_swatch_color = draw.blend(category_colors["intact"], lit_tint, 0.7)
 
     width = max(x_pos for x_pos, y_pos in final_board) + 1
     height = max(y_pos for x_pos, y_pos in final_board) + 1
     intact_tiles = [tile for tile, shape in start_board.items() if shape in TRACE_DIRECTIONS]
     part_one_tiles = {tile for possible, solved in sweeps for tile in solved}
-    part_one_total = len(part_one_tiles)
     sweep_sizes = [len(solved) for possible, solved in sweeps]
 
     def category(tile):
@@ -459,8 +444,8 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
 
     def refresh_glow():
         for tile, (start, shape, final_color) in list(glowing.items()):
-            amount = round(fade(frame_number - start, 0, cool_frames) * glow_steps) / glow_steps
-            state.paste(tile_sprite(shape, blend(glow_color, final_color, amount)), tile_corner(tile))
+            amount = round(draw.fade(frame_number - start, 0, cool_frames) * glow_steps) / glow_steps
+            state.paste(tile_sprite(shape, draw.blend(glow_color, final_color, amount)), tile_corner(tile))
             if amount >= 1:
                 del glowing[tile]
 
@@ -475,11 +460,8 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         return (fixed_x + (start_x - fixed_x) * size / start_size, fixed_y + (start_y - fixed_y) * size / start_size, size)
 
     canvas_size = view_size * supersample
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
     counter_digits = len(str(answers[1]))
-    test_font = ImageFont.truetype(segment_font_name, 100)
-    counter_size = int(100 * (frame_width - panel_left - view_left) * supersample / test_font.getlength("~" * counter_digits))
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * supersample, counter_digits))
     title_font = helpers["get_font"](44 * supersample / 1.5)
     subtitle_font = helpers["get_font"](24 * supersample / 1.5)
     row_font = helpers["get_font"](text_height * 0.3 * supersample / 1.5)
@@ -520,8 +502,8 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
             current = row == stage
             if current:
                 middle = row_top + swatch / 2
-                frame_drawer.polygon([(pixel_left, middle - 8 * supersample), (pixel_left, middle + 8 * supersample), (pixel_left + 14 * supersample, middle)], text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), swatch_color if current else blend(swatch_color, background_color, 0.6))
+                draw.draw_step_pointer(frame_drawer, pixel_left, middle, supersample, text_color)
+            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), swatch_color if current else draw.blend(swatch_color, background_color, 0.6))
             color = text_color if current else dim_color
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, color, font=label_font, anchor="la")
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), detail, color, font=row_font, anchor="ld")
@@ -547,13 +529,10 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         frame_drawer.text((pixel_left, (bar_top + bar_height + 30) * supersample), f"Real counts, on a log scale: {max(sweep_sizes):,} down to {sweep_sizes[-1]:,}", dim_color, font=row_font, anchor="ls")
 
         def draw_counter(baseline, label, value, answer):
-            frame_drawer.text((pixel_left, baseline - counter_size - 16 * supersample), label, text_color, font=label_font, anchor="ls")
-            frame_drawer.text((pixel_left, baseline), "~" * counter_digits, ghost_color, font=counter_font, anchor="ls")
-            if value is not None:
-                frame_drawer.text((pixel_left, baseline), str(value).rjust(counter_digits, "!"), done_color if value == answer else text_color, font=counter_font, anchor="ls")
+            draw.draw_labeled_counter(frame_drawer, pixel_left, baseline, label, label_font, 16 * supersample, value, counter_digits, counter_font, done_color if value == answer else text_color)
 
         lower_baseline = (frame_height - view_top) * supersample
-        upper_baseline = lower_baseline - counter_size - 60 * supersample
+        upper_baseline = lower_baseline - counter_font.size - 60 * supersample
         draw_counter(upper_baseline, "Part 1 print time (\xb5s)", progress["part one time"], answers[0])
         draw_counter(lower_baseline, "Part 2 print time (\xb5s)", progress["part two time"], answers[1])
 
@@ -570,7 +549,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
                 continue
             amount = (head - chunk_start) / pulse_length
             line_width = max(2, round(scale * (0.4 - 0.25 * amount)))
-            overlay_drawer.line(points, blend(active_color, glow_color, min(1, amount * 4)), width=line_width, joint="curve")
+            overlay_drawer.line(points, draw.blend(active_color, glow_color, min(1, amount * 4)), width=line_width, joint="curve")
         head_x, head_y = to_pixels(*loop_path[min(len(loop_path) - 1, head_index)])
         radius = max(6 * supersample, scale * 0.6)
         overlay_drawer.ellipse((head_x - radius, head_y - radius, head_x + radius, head_y + radius), active_color, background_color, supersample)
@@ -591,7 +570,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         if scan_tile is not None:
             scan_x, scan_y = to_pixels(*scan_tile)
             line_width = max(2, round(scale * 0.1))
-            overlay_drawer.line((scan_x, (-0.5 - top) * scale, scan_x, (height - 0.5 - top) * scale), blend(active_color, board_color, 0.5), line_width)
+            overlay_drawer.line((scan_x, (-0.5 - top) * scale, scan_x, (height - 0.5 - top) * scale), draw.blend(active_color, board_color, 0.5), line_width)
             half = scale / 2
             overlay_drawer.rectangle((scan_x - half, scan_y - half, scan_x + half, scan_y + half), outline=active_color, width=max(2, round(scale * 0.12)))
         if pulse_head is not None:
@@ -625,7 +604,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
                 progress["part one time"] += print_time(solved[tile], *tile)
                 revealed += 1
             if sweep_index == 0:
-                view = zoom_view(close_view, full_view, fade(frame, zoom_start_frame, zoom_start_frame + zoom_frames))
+                view = zoom_view(close_view, full_view, draw.fade(frame, zoom_start_frame, zoom_start_frame + zoom_frames))
             else:
                 view = full_view
             save_scene(view, 1, scan_tile=possible[min(len(possible) - 1, int(head_index))])

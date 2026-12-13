@@ -8,13 +8,8 @@ ANCHOR_IDS = ("1", "2", "3")
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def orient_grid(grid, anchors, wanted_id, tried):
     from grid import Point
@@ -111,10 +106,9 @@ def calc(log, values, mode, anchors=((47, 30), (29, 59), (56, 35)), wanted_id='2
     return ret
 
 def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, draw):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     import colorsys
     import math
-    import os
     import random
 
     helpers = draw.get_helpers()
@@ -141,20 +135,13 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
     miss_color = (230, 80, 70)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
     box_color = (14, 14, 18)
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     def hsv_color(hue):
         return tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue, 0.55, 0.7))
 
     stage_colors = {"edge": hsv_color(0.58), "fill": hsv_color(0.13)}
-    stage_wire_colors = {stage: blend(color, background_color, 0.5) for stage, color in stage_colors.items()}
+    stage_wire_colors = {stage: draw.blend(color, background_color, 0.5) for stage, color in stage_colors.items()}
 
     lights = [light for light, x_pos, y_pos, stage in placed]
     homes = {light: (x_pos, y_pos) for light, x_pos, y_pos, stage in placed}
@@ -185,17 +172,17 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
     part_one_end = max(launches.values()) + flight_frames + landing_frames
 
     def fill_launched(clock):
-        return len(fill_lights) * fade(clock, fill_start, fill_start + fill_frames) ** 2
+        return len(fill_lights) * draw.fade(clock, fill_start, fill_start + fill_frames) ** 2
 
     def tangle_box(clock):
-        shrink = draw.ease(fade(clock, 0, edge_frames))
+        shrink = draw.ease(draw.fade(clock, 0, edge_frames))
         inner_top = 1 + min(grid_last - 3, fill_launched(clock) / row_length)
         return (shrink, shrink + (inner_top - 1), grid_last - shrink, grid_last - shrink)
 
     def light_position(light, clock, box):
         left, top, right, bottom = box
         loose_x, loose_y = left + (right - left) * loose[light][0], top + (bottom - top) * loose[light][1]
-        progress = fade(clock, launches[light], launches[light] + flight_frames)
+        progress = draw.fade(clock, launches[light], launches[light] + flight_frames)
         if progress <= 0:
             return loose_x, loose_y
         travel = draw.ease(progress)
@@ -332,9 +319,7 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
     hold(end_hold_frames)
 
     canvas_size = view_size * supersample
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
-    counter_size = 86 * supersample
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(86 * supersample)
     title_font = helpers["get_font"](44 * supersample / 1.5)
     subtitle_font = helpers["get_font"](24 * supersample / 1.5)
     row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
@@ -413,15 +398,15 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
                 dot(drawer, position, pixel_loose, loose_color)
         for light, position in positions.items():
             if light in launched:
-                landing = fade(clock, launches[light] + flight_frames, launches[light] + flight_frames + landing_frames)
+                landing = draw.fade(clock, launches[light] + flight_frames, launches[light] + flight_frames + landing_frames)
                 if landing <= 0:
                     dot(drawer, position, pixel_light * 1.25, active_color)
                 else:
-                    dot(drawer, position, pixel_light * (1 + 0.5 * (1 - landing)), blend(highlight_color, stage_colors[stages[light]], landing))
+                    dot(drawer, position, pixel_light * (1 + 0.5 * (1 - landing)), draw.blend(highlight_color, stage_colors[stages[light]], landing))
         if state["seek"] > 0:
             corner = positions.get(lights[0], to_pixels(part_one_view, *homes[lights[0]]))
             pulse = state["seek"]
-            ring(drawer, corner, pixel_light * (2 + 6 * (1 - pulse)), blend(background_color, active_color, min(1, pulse * 3)), supersample * 2)
+            ring(drawer, corner, pixel_light * (2 + 6 * (1 - pulse)), draw.blend(background_color, active_color, min(1, pulse * 3)), supersample * 2)
             dot(drawer, corner, pixel_light * 1.25, active_color)
         return canvas
 
@@ -434,8 +419,8 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         elif state["glow"] > 0:
             glow = state["glow"]
             pulse = abs(math.sin(glow * math.pi * 3))
-            dot(drawer, center_spot, light_radius * scale * (1.3 + pulse), blend(highlight_color, done_color, glow))
-            ring(drawer, center_spot, light_radius * scale * (3 + 10 * (1 - glow)), blend(background_color, done_color, min(1, glow * 2)), supersample * 2)
+            dot(drawer, center_spot, light_radius * scale * (1.3 + pulse), draw.blend(highlight_color, done_color, glow))
+            ring(drawer, center_spot, light_radius * scale * (3 + 10 * (1 - glow)), draw.blend(background_color, done_color, min(1, glow * 2)), supersample * 2)
 
     def render_part_two(state):
         zoom = draw.ease(state["zoom"])
@@ -463,8 +448,8 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             if fit_found:
                 color = done_color
             elif hits[anchor_index] and state["try"] >= 0:
-                color = blend(target_color, done_color, verdict * state["ghost_alpha"])
-            ring(drawer, to_pixels(view, *spot), ring_radius * scale, blend(background_color, color, zoom), supersample * 3, dashes=10)
+                color = draw.blend(target_color, done_color, verdict * state["ghost_alpha"])
+            ring(drawer, to_pixels(view, *spot), ring_radius * scale, draw.blend(background_color, color, zoom), supersample * 3, dashes=10)
         overlay_center(drawer, view, matrix, shift, state)
         alpha = state["ghost_alpha"] * (1 - draw.ease(state["shift"]))
         if state["try"] >= 0 and alpha > 0:
@@ -477,25 +462,25 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             spots = [to_pixels(view, start_x + offset[0] * slide, start_y + offset[1] * slide) for start_x, start_y in starts]
             overlay_drawer.line(spots + [spots[0]], highlight_color + (round(opacity * 0.6),), supersample)
             for anchor_index, (anchor_id, spot) in enumerate(zip(ANCHOR_IDS, spots)):
-                color = blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict) + (opacity,)
+                color = draw.blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict) + (opacity,)
                 dot(overlay_drawer, spot, light_radius * scale * 1.6, color)
                 overlay_drawer.text((spot[0] + ring_radius * scale, spot[1] - ring_radius * scale), anchor_id, color, font=tag_font, anchor="ld")
             canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
             drawer = ImageDraw.Draw(canvas)
         for anchor_id in ANCHOR_IDS:
             spot = to_pixels(view, *locate(anchor_id, matrix, shift))
-            color = blend(highlight_color, done_color, draw.ease(state["shift"]))
-            dot(drawer, spot, light_radius * scale * 1.4, blend(stage_colors[stages[anchor_id]], color, zoom))
-            drawer.text((spot[0] + ring_radius * scale, spot[1] - ring_radius * scale), anchor_id, blend(background_color, color, zoom), font=tag_font, anchor="ld")
+            color = draw.blend(highlight_color, done_color, draw.ease(state["shift"]))
+            dot(drawer, spot, light_radius * scale * 1.4, draw.blend(stage_colors[stages[anchor_id]], color, zoom))
+            drawer.text((spot[0] + ring_radius * scale, spot[1] - ring_radius * scale), anchor_id, draw.blend(background_color, color, zoom), font=tag_font, anchor="ld")
         if state["marker"] > 0:
             marker = state["marker"]
             spot = to_pixels(view, *locate(wanted_id, matrix, shift))
-            ring(drawer, spot, light_radius * scale * (3 + 12 * (1 - draw.ease(marker))), blend(background_color, active_color, min(1, marker * 2)), supersample * 3)
+            ring(drawer, spot, light_radius * scale * (3 + 12 * (1 - draw.ease(marker))), draw.blend(background_color, active_color, min(1, marker * 2)), supersample * 3)
             dot(drawer, spot, light_radius * scale * 1.6, active_color)
             label = f"{wanted_id} at {answer}"
             label_box = drawer.textbbox((spot[0] + light_radius * scale * 4, spot[1] - light_radius * scale * 4), label, font=marker_font, anchor="ld")
-            drawer.rectangle((label_box[0] - 6 * supersample, label_box[1] - 4 * supersample, label_box[2] + 6 * supersample, label_box[3] + 4 * supersample), background_color, blend(background_color, active_color, marker), supersample)
-            drawer.text((spot[0] + light_radius * scale * 4, spot[1] - light_radius * scale * 4), label, blend(background_color, active_color, marker), font=marker_font, anchor="ld")
+            drawer.rectangle((label_box[0] - 6 * supersample, label_box[1] - 4 * supersample, label_box[2] + 6 * supersample, label_box[3] + 4 * supersample), background_color, draw.blend(background_color, active_color, marker), supersample)
+            drawer.text((spot[0] + light_radius * scale * 4, spot[1] - light_radius * scale * 4), label, draw.blend(background_color, active_color, marker), font=marker_font, anchor="ld")
         return canvas
 
     rows = [
@@ -513,9 +498,7 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         return 1 if state["clock"] >= fill_start else 0
 
     def draw_counter(drawer, pixel_x, baseline, label, text, digits, finished):
-        drawer.text((pixel_x, baseline - counter_size - 16 * supersample), label, text_color, font=label_font, anchor="ls")
-        drawer.text((pixel_x, baseline), "~" * digits, ghost_color, font=counter_font, anchor="ls")
-        drawer.text((pixel_x, baseline), text.rjust(digits, "!"), done_color if finished else text_color, font=counter_font, anchor="ls")
+        draw.draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, 16 * supersample, text, digits, counter_font, done_color if finished else text_color)
 
     def draw_thumbnail(drawer, slot, state):
         column, row = slot % thumb_columns, slot // thumb_columns
@@ -548,7 +531,7 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             ring(drawer, thumb_pixels(spot), 7 * supersample, done_color if hits[anchor_index] and verdict >= 1 else target_color, supersample, dashes=8)
         if verdict > 0:
             for anchor_index, (anchor_id, spot) in enumerate(zip(ANCHOR_IDS, ghost_spots(slot))):
-                color = blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict)
+                color = draw.blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict)
                 pixel = thumb_pixels(spot)
                 dot(drawer, pixel, 7 * supersample, color)
                 drawer.text(pixel, anchor_id, background_color, font=thumb_tag_font, anchor="mm")
@@ -573,8 +556,8 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             active = row == active_row
             if active:
                 middle_y = row_top + swatch / 2
-                frame_drawer.polygon([(panel_left * supersample, middle_y - 8 * supersample), (panel_left * supersample, middle_y + 8 * supersample), ((panel_left + 14) * supersample, middle_y)], text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else blend(color, background_color, 0.6))
+                draw.draw_step_pointer(frame_drawer, panel_left * supersample, middle_y, supersample, text_color)
+            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else draw.blend(color, background_color, 0.6))
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, text_color if active else dim_color, font=label_font, anchor="la")
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), detail, text_color if active else dim_color, font=row_font, anchor="ld")
 

@@ -8,13 +8,8 @@ import itertools
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def parse_blocks(values):
     from grid import Grid, Point
@@ -62,11 +57,10 @@ def calc(log, values, mode, draw=None):
     return answers[mode]
 
 def draw_forest(grid, blocks, sweeps, answers, draw):
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
     import bisect
     import colorsys
     import math
-    import os
     import random
 
     helpers = draw.get_helpers()
@@ -96,13 +90,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     def hue_color(hue):
         return tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue, 0.55, 0.7))
 
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
-
-    tree_color = blend(hue_color(0.33), ground_color, 0.25)
+    tree_color = draw.blend(hue_color(0.33), ground_color, 0.25)
     part_colors = {1: hue_color(0.12), 2: hue_color(0.57)}
 
     canvas_size = view_size * supersample
@@ -148,7 +136,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         def position_at(amount):
             index = min(tree_count - 1, max(0, bisect.bisect_right(weights, amount) - 1))
             span = weights[index + 1] - weights[index]
-            return index + (fade(amount, weights[index], weights[index + 1]) if span > 0 else 0)
+            return index + (draw.fade(amount, weights[index], weights[index + 1]) if span > 0 else 0)
         return position_at
 
     def sweep_pixel_x(position):
@@ -163,7 +151,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
 
     first_x = sweep_pixel_x(0)
     for frame in range(start_hold_frames + fog_frames):
-        add_frame(1, -1, -fog_soft * supersample + (first_x + fog_soft * supersample) * draw.ease(fade(frame, start_hold_frames, start_hold_frames + fog_frames)), part_one_gold_strength)
+        add_frame(1, -1, -fog_soft * supersample + (first_x + fog_soft * supersample) * draw.ease(draw.fade(frame, start_hold_frames, start_hold_frames + fog_frames)), part_one_gold_strength)
     for part, next_part in ((1, 2), (2, None)):
         position_at = sweep_schedule(part)
         for frame in range(1, sweep_frames[part] + 1):
@@ -207,7 +195,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         offset = noise_width - canvas_size - int(frame_number * fog_drift * supersample)
         density = noise.crop((offset, 0, offset + canvas_size, canvas_size))
         ramp = Image.new("L", (canvas_size, 1))
-        ramp.putdata([round(255 * fade(pixel_x, fog_front, fog_front + fog_soft * supersample)) for pixel_x in range(canvas_size)])
+        ramp.putdata([round(255 * draw.fade(pixel_x, fog_front, fog_front + fog_soft * supersample)) for pixel_x in range(canvas_size)])
         return ImageChops.multiply(density, ramp.resize((canvas_size, canvas_size), Image.Resampling.NEAREST))
 
     outline_masks = {part: Image.new("L", (canvas_size, canvas_size), 0) for part in squares}
@@ -242,15 +230,11 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
                 final_bins[side_bin(square)] += 1
     tallest_bin = max(final_bins)
 
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
     counter_gap = 40
     counter_slot = (frame_width - panel_left - view_left - counter_gap) / 2
-    test_font = ImageFont.truetype(segment_font_name, 100)
     counter_digits = max(len(str(answer)) for answer in answers.values())
-    counter_size = int(100 * counter_slot * supersample / test_font.getlength("~" * counter_digits))
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(draw.segment_font_size(counter_slot * supersample, counter_digits))
     title_font = helpers["get_font"](46 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](24 * supersample / 1.5)
     row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
     label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
 
@@ -275,8 +259,8 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             color = text_color if is_current else dim_color
             if is_current:
                 middle = row_top + swatch / 2
-                frame_drawer.polygon([(pixel_x, middle - scaled(8)), (pixel_x, middle + scaled(8)), (pixel_x + scaled(14), middle)], text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), part_colors[part] if is_current else blend(part_colors[part], background_color, 0.6))
+                draw.draw_step_pointer(frame_drawer, pixel_x, middle, supersample, text_color)
+            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), part_colors[part] if is_current else draw.blend(part_colors[part], background_color, 0.6))
             title, detail = part_rows[part]
             frame_drawer.text((row_left + swatch + scaled(20), row_top), title, color, font=label_font, anchor="la")
             frame_drawer.text((row_left + swatch + scaled(20), row_top + swatch), detail, color, font=row_font, anchor="ld")
@@ -294,7 +278,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
                 count = bins[kind][bin_index]
                 if count:
                     height = (chart_bottom - chart_top) * count / tallest_bin
-                    color = blend(part_colors[kind], highlight_color, 0.6 * fresh_bins[kind].get(bin_index, 0))
+                    color = draw.blend(part_colors[kind], highlight_color, 0.6 * fresh_bins[kind].get(bin_index, 0))
                     frame_drawer.rectangle((bar_left, bottom - height, bar_right, bottom), color)
                     bottom -= height
         frame_drawer.text((pixel_x, chart_bottom + scaled(12)), "1", dim_color, font=row_font, anchor="la")
@@ -309,9 +293,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         for slot, part in enumerate(counter_labels):
             slot_x = pixel_x + scaled(slot * (counter_slot + counter_gap))
             digits = len(str(answers[part]))
-            frame_drawer.text((slot_x, baseline - counter_size - scaled(20)), counter_labels[part], text_color, font=label_font, anchor="ls")
-            frame_drawer.text((slot_x, baseline), "~" * digits, ghost_color, font=counter_font, anchor="ls")
-            frame_drawer.text((slot_x, baseline), str(counts[part]).rjust(digits, "!"), done_color if counts[part] == answers[part] else text_color, font=counter_font, anchor="ls")
+            draw.draw_labeled_counter(frame_drawer, slot_x, baseline, counter_labels[part], label_font, scaled(20), counts[part], digits, counter_font, done_color if counts[part] == answers[part] else text_color)
 
     all_squares = sorted((square for found in squares.values() for square in found), key=lambda square: square["frame"])
     counts = {part: 0 for part in squares}
@@ -328,14 +310,14 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         tree = blocks[int(state["position"])]
         center_x, center_y = tree_pixels(tree)
         sweep_x = sweep_pixel_x(state["position"])
-        drawer.line((sweep_x, 0, sweep_x, canvas_size), blend(active_color, background_color, 0.5), width=supersample)
+        drawer.line((sweep_x, 0, sweep_x, canvas_size), draw.blend(active_color, background_color, 0.5), width=supersample)
         radius = scaled(marker_radius)
         drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), active_color, background_color, supersample)
 
     def draw_recent(drawer, frame_number):
         for square in recent:
-            age = fade(frame_number - square["frame"], 0, settle_frames)
-            color = blend(highlight_color, square_color(square), age)
+            age = draw.fade(frame_number - square["frame"], 0, settle_frames)
+            color = draw.blend(highlight_color, square_color(square), age)
             width = round(scaled(fresh_width + (settled_width - fresh_width) * age))
             drawer.line(square_pixels(square["corners"]), color, width=max(1, width), joint="curve")
         if recent and recent[-1]["frame"] >= frame_number - settle_frames // 2:
@@ -377,7 +359,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             kind = histogram_kind(square)
             if kind is not None:
                 bin_index = side_bin(square)
-                fresh_bins[kind][bin_index] = max(fresh_bins[kind].get(bin_index, 0), 1 - fade(frame_number - square["frame"], 0, settle_frames))
+                fresh_bins[kind][bin_index] = max(fresh_bins[kind].get(bin_index, 0), 1 - draw.fade(frame_number - square["frame"], 0, settle_frames))
         draw_panel(frame_drawer, state, counts, bins, fresh_bins)
 
         helpers["save_frame"](frame.reduce(supersample), frame_drawer)

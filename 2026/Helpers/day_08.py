@@ -10,13 +10,8 @@ PART_OFFSETS = {1: 0, 2: 100000000000000}
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def copy_source(seed_length, position):
     # Find the inverse of
@@ -66,10 +61,9 @@ def calc(log, values, mode, draw=None):
     return password
 
 def draw_word_pass(seed, tape, part_chains, draw):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     import colorsys
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -99,16 +93,9 @@ def draw_word_pass(seed, tape, part_chains, draw):
     trail_color = (255, 255, 255)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
     grid_color = (32, 32, 32)
     box_color = (30, 30, 30)
     read_color = tuple(round(value * 255) for value in colorsys.hsv_to_rgb(0.6, 0.55, 0.7))
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     def scaled(value):
         return value * supersample
@@ -147,16 +134,9 @@ def draw_word_pass(seed, tape, part_chains, draw):
     lane_font = font_for(32)
     tick_font = font_for(18)
 
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
-    test_font = ImageFont.truetype(segment_font_name, 100)
     panel_width = panel_right - panel_left
-
-    def counter_font_for(digits):
-        size = int(100 * scaled(panel_width) / test_font.getlength("~" * digits))
-        return ImageFont.truetype(segment_font_name, size), size
-
-    big_counter = counter_font_for(7)
-    long_counter = counter_font_for(len(str(part_two_start)))
+    big_counter = draw.segment_font(draw.segment_font_size(scaled(panel_width), 7))
+    long_counter = draw.segment_font(draw.segment_font_size(scaled(panel_width), len(str(part_two_start))))
 
     box_pitch = panel_width / pass_len
     box_size = box_pitch - 5
@@ -183,8 +163,8 @@ def draw_word_pass(seed, tape, part_chains, draw):
     def settled_style(position, step):
         if position < seed_length:
             return seed_cell_color, done_color
-        freshness = 1 - fade(step - added_on[position] - 1, 0, fresh_steps)
-        return blend(cell_color, active_color, freshness * 0.85), blend(letter_color, text_color, freshness)
+        freshness = 1 - draw.fade(step - added_on[position] - 1, 0, fresh_steps)
+        return draw.blend(cell_color, active_color, freshness * 0.85), draw.blend(letter_color, text_color, freshness)
 
     def target_outline(position):
         return target_color if position in password_positions else None
@@ -201,10 +181,7 @@ def draw_word_pass(seed, tape, part_chains, draw):
             inverse * inverse * start_y + 2 * inverse * amount * control_y + amount * amount * end_y)
 
     def draw_digits(drawer, label, value, digits, counter, baseline, finished, pixel_x=scaled(panel_left)):
-        font, size = counter
-        drawer.text((pixel_x, baseline - size - scaled(20)), label, text_color, font=label_font, anchor="ls")
-        drawer.text((pixel_x, baseline), "~" * digits, ghost_color, font=font, anchor="ls")
-        drawer.text((pixel_x, baseline), str(value).rjust(digits, "!"), done_color if finished else text_color, font=font, anchor="ls")
+        draw.draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, scaled(20), value, digits, counter, done_color if finished else text_color)
 
     def draw_title(drawer, subtitle):
         drawer.text((scaled(panel_left), scaled(view_top)), DAY_DESC, text_color, font=title_font, anchor="la")
@@ -217,8 +194,8 @@ def draw_word_pass(seed, tape, part_chains, draw):
             row_top = scaled(top + row * (row_height + 16))
             if active:
                 middle = row_top + swatch / 2
-                drawer.polygon([(scaled(panel_left), middle - scaled(8)), (scaled(panel_left), middle + scaled(8)), (scaled(panel_left + 14), middle)], text_color)
-            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else blend(color, background_color, 0.4))
+                draw.draw_step_pointer(drawer, scaled(panel_left), middle, supersample, text_color)
+            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else draw.blend(color, background_color, 0.4))
             ink = text_color if active else dim_color
             drawer.text((row_left + swatch + scaled(20), row_top), title, ink, font=label_font, anchor="la")
             drawer.text((row_left + swatch + scaled(20), row_top + swatch), detail, ink, font=row_font, anchor="ld")
@@ -260,7 +237,6 @@ def draw_word_pass(seed, tape, part_chains, draw):
 
     def part_one_panel(drawer, step, reading, tape_length, password_letters):
         draw_title(drawer, "Part 1: Growing the password tape")
-        block = step_blocks[step]
         draw_rows(drawer, [
             (seed_cell_color, f"Seed: {seed}", "", False),
             (read_color, f"Step {step}: read {step} letters", "", reading is True),
@@ -269,24 +245,24 @@ def draw_word_pass(seed, tape, part_chains, draw):
         draw_password(drawer, 0, part_one_label, password_letters)
         baseline = scaled(frame_height - view_top)
         draw_digits(drawer, "Step", step, len(str(last_step)), big_counter, baseline, step == last_step)
-        draw_digits(drawer, "Tape length", tape_length, len(str(len(tape))), big_counter, baseline, tape_length == len(tape), scaled(panel_right) - big_counter[0].getlength("~" * len(str(len(tape)))))
+        draw_digits(drawer, "Tape length", tape_length, len(str(len(tape))), big_counter, baseline, tape_length == len(tape), scaled(panel_right) - big_counter.getlength("~" * len(str(len(tape)))))
 
     def part_one_frame(step, amount, base):
         frame = base.copy()
         drawer = ImageDraw.Draw(frame)
         block = step_blocks[step]
-        reading = fade(amount, 0, read_share)
+        reading = draw.fade(amount, 0, read_share)
         for position in block:
             source = tape[position][1]
-            paint_cell(drawer, source, blend(settled_style(source, step)[0], read_color, reading), blend(settled_style(source, step)[1], text_color, reading), target_outline(source))
+            paint_cell(drawer, source, draw.blend(settled_style(source, step)[0], read_color, reading), draw.blend(settled_style(source, step)[1], text_color, reading), target_outline(source))
         flight_length = (1 - read_share) * (1 - stagger_share)
         flying, landed = [], 0
         for offset, position in enumerate(block):
             launch = read_share + (1 - read_share) * stagger_share * offset / max(1, len(block) - 1)
-            flight = fade(amount, launch, launch + flight_length)
+            flight = draw.fade(amount, launch, launch + flight_length)
             if flight >= 1:
                 landed += 1
-                paint_cell(drawer, position, blend(cell_color, active_color, 0.85), text_color, target_outline(position))
+                paint_cell(drawer, position, draw.blend(cell_color, active_color, 0.85), text_color, target_outline(position))
             elif flight > 0:
                 flying.append((position, flight))
         for position, flight in flying:
@@ -300,7 +276,7 @@ def draw_word_pass(seed, tape, part_chains, draw):
         frame = base.copy()
         drawer = ImageDraw.Draw(frame)
         for position in password_positions:
-            paint_cell(drawer, position, blend(settled_style(position, last_step + 1)[0], target_color, glow), blend(letter_color, background_color, glow), target_color)
+            paint_cell(drawer, position, draw.blend(settled_style(position, last_step + 1)[0], target_color, glow), draw.blend(letter_color, background_color, glow), target_color)
         landed = set()
         for index, flight in enumerate(flights):
             if flight >= 1:
@@ -346,7 +322,7 @@ def draw_word_pass(seed, tape, part_chains, draw):
         for lane, chain in enumerate(part_chains[1]):
             lane_time = time - lane * lane_stagger_frames
             for jump, (start, end) in enumerate(zip(chain, chain[1:])):
-                progress = fade(lane_time, jump * jump_frames, (jump + 1) * jump_frames)
+                progress = draw.fade(lane_time, jump * jump_frames, (jump + 1) * jump_frames)
                 if progress <= 0:
                     break
                 drawer.line(arc_points(start, end, lane, draw.ease(progress)), trail_color, scaled(2), joint="curve")
@@ -356,11 +332,11 @@ def draw_word_pass(seed, tape, part_chains, draw):
             lane_time = max(0, lane_time)
             finished = lane_time >= (len(chain) - 1) * jump_frames
             jump = min(len(chain) - 2, int(lane_time // jump_frames))
-            location = arc_point(chain[jump], chain[jump + 1], lane, draw.ease(fade(lane_time, jump * jump_frames, (jump + 1) * jump_frames)))
+            location = arc_point(chain[jump], chain[jump + 1], lane, draw.ease(draw.fade(lane_time, jump * jump_frames, (jump + 1) * jump_frames)))
             dots.append(location + (done_color if finished else active_color,))
             if finished:
                 drawer.text((location[0] - scaled(22), location[1]), letter_of(chain), done_color, font=lane_font, anchor="mm")
-                drop = fade(lane_time, (len(chain) - 1) * jump_frames, (len(chain) - 1) * jump_frames + drop_frames)
+                drop = draw.fade(lane_time, (len(chain) - 1) * jump_frames, (len(chain) - 1) * jump_frames + drop_frames)
                 if drop >= 1:
                     landed.add(lane)
                 else:
@@ -375,7 +351,8 @@ def draw_word_pass(seed, tape, part_chains, draw):
         draw_password(drawer, 1, part_two_label, landed_letters(1, landed))
         baseline = scaled(frame_height - view_top)
         draw_digits(drawer, "Starting letter", part_two_start, len(str(part_two_start)), long_counter, baseline, False)
-        draw_digits(drawer, "Jumps traced", jumps_done, len(str(total_jumps)), big_counter, baseline - long_counter[1] - scaled(90), jumps_done == total_jumps)
+        draw_digits(drawer, "Jumps traced", jumps_done, len(str(total_jumps)), big_counter, baseline - long_counter.size - scaled(90)
+, jumps_done == total_jumps)
         for lane, location, drop in drops:
             center_x, center_y = bezier(location, box_center(1, lane), -0.2, draw.ease(drop))
             size = scaled(cell_size) + (scaled(box_size) - scaled(cell_size)) * draw.ease(drop)
@@ -397,7 +374,7 @@ def draw_word_pass(seed, tape, part_chains, draw):
         save(part_one_lift_frame(base, draw.ease(frame_index / lift_glow_frames), [0] * pass_len))
     for frame_index in range(1, lift_fly_frames + 1):
         amount = frame_index / lift_fly_frames
-        save(part_one_lift_frame(base, 1, [fade(amount, index * 0.4 / pass_len, index * 0.4 / pass_len + 0.6) for index in range(pass_len)]))
+        save(part_one_lift_frame(base, 1, [draw.fade(amount, index * 0.4 / pass_len, index * 0.4 / pass_len + 0.6) for index in range(pass_len)]))
     part_one_final = part_one_lift_frame(base, 1, [1] * pass_len)
     save(part_one_final)
     helpers["copy_last_frame"](lift_hold_frames - 1)

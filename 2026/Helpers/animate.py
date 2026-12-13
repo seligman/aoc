@@ -77,6 +77,46 @@ def ease(value):
     else:
         return 1 - math.pow(-2 * value + 2, 3) / 2
 
+def blend(start_color, end_color, amount):
+    return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
+
+def fade(value, start, end):
+    return max(0, min(1, (value - start) / (end - start)))
+
+def lerp(start, end, amount):
+    return start + (end - start) * amount
+
+GHOST_COLOR = (28, 28, 28)
+
+def segment_font(font_size):
+    from PIL import ImageFont
+    return ImageFont.truetype(os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf"), font_size)
+
+def segment_font_size(pixel_width, digits):
+    return int(100 * pixel_width / segment_font(100).getlength("~" * digits))
+
+def draw_segment_digits(drawer, position, text, digits, font, color, show_ghost=True):
+    if show_ghost:
+        drawer.text(position, "~" * digits, GHOST_COLOR, font=font, anchor="ls")
+    if text is not None:
+        drawer.text(position, str(text).rjust(digits, "!"), color, font=font, anchor="ls")
+
+def draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, label_gap, text, digits, font, color, label_color=(255, 255, 255)):
+    drawer.text((pixel_x, baseline - font.size - label_gap), label, label_color, font=label_font, anchor="ls")
+    draw_segment_digits(drawer, (pixel_x, baseline), text, digits, font, color)
+
+def draw_step_pointer(drawer, pixel_x, middle, supersample, color):
+    drawer.polygon([(pixel_x, middle - 8 * supersample), (pixel_x, middle + 8 * supersample), (pixel_x + 14 * supersample, middle)], color)
+
+def draw_from_calc(day_num, calc, values, mode):
+    from dummylog import DummyLog
+    import animate
+    print("Drawing frames...")
+    prep()
+    calc(DummyLog(), values, mode, draw=animate)
+    print("Creating final mp4...")
+    create_mp4(day_num, rate=30)
+
 def rotate(origin, point, angle):
     angle = math.radians(angle)
     ox, oy = origin

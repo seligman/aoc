@@ -6,13 +6,8 @@ DAY_DESC = 'Day 2: Fulminating Farmland'
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def follow_waypoints(values, mode, hops=None):
     path = list('roygbv')
@@ -65,11 +60,10 @@ def calc(log, values, mode, draw=None):
     return ret
 
 def draw_race(first_run, second_run, draw):
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     import bisect
     import colorsys
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -95,19 +89,12 @@ def draw_race(first_run, second_run, draw):
     done_color = (90, 230, 110)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     waypoints = "roygbv"
     hues = {"r": 0, "o": 28, "y": 55, "g": 125, "b": 215, "v": 275}
     color_names = {"r": "Red", "o": "Orange", "y": "Yellow", "g": "Green", "b": "Blue", "v": "Violet"}
     pad_colors = {letter: tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue / 360, 0.55, 0.7)) for letter, hue in hues.items()}
-    dim_pad_colors = {letter: blend(color, background_color, 0.72) for letter, color in pad_colors.items()}
+    dim_pad_colors = {letter: draw.blend(color, background_color, 0.72) for letter, color in pad_colors.items()}
 
     runs = []
     for (answer, hops), robot_color, trail_color, lift_sign, title in (
@@ -203,7 +190,7 @@ def draw_race(first_run, second_run, draw):
         middle_x = sum(location[0] for location in locations) / len(locations)
         middle_y = sum(location[1] for location in locations) / len(locations)
         follow_size = min(full_view[2], max(close_min_pads, max(distances) - min(distances) + close_margin_pads))
-        amount = draw.ease(fade(time, zoom_start, zoom_start + zoom_frames))
+        amount = draw.ease(draw.fade(time, zoom_start, zoom_start + zoom_frames))
         full_x, full_y, full_size = full_view
         size = math.exp(math.log(follow_size) + (math.log(full_size) - math.log(follow_size)) * amount)
 
@@ -246,7 +233,7 @@ def draw_race(first_run, second_run, draw):
             drawer.line(points, background_color, width=width + trail_edge * 2 * supersample, joint="curve")
             drawer.line(points, run["trail"], width=width, joint="curve")
         else:
-            drawer.line(points, blend(run["trail"], background_color, 0.6), width=round(line_width(scale) * 0.7), joint="curve")
+            drawer.line(points, draw.blend(run["trail"], background_color, 0.6), width=round(line_width(scale) * 0.7), joint="curve")
 
     def draw_recent_arcs(drawer, to_pixels, scale, completed):
         for run in runs:
@@ -311,15 +298,11 @@ def draw_race(first_run, second_run, draw):
         return helpers["get_font"](size * supersample / 1.5)
 
     title_font = pixel_font(44)
-    subtitle_font = pixel_font(22)
     label_font = pixel_font(row_height * 0.45)
     row_font = pixel_font(row_height * 0.3)
     swatch_font = pixel_font(row_height * 0.5)
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
     counter_digits = len(str(max(run["answer"] for run in runs)))
-    test_font = ImageFont.truetype(segment_font_name, 100)
-    counter_size = int(100 * 320 * supersample / test_font.getlength("~" * counter_digits))
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(draw.segment_font_size(320 * supersample, counter_digits))
 
     def scaled(value):
         return value * supersample
@@ -342,11 +325,11 @@ def draw_race(first_run, second_run, draw):
                 break
             pixel_x = scaled(panel_left + (slot - fraction) * tape_pitch)
             amount = fraction if slot == 0 else (1 - fraction if slot == tape_length else 0)
-            color = blend(pad_colors[run["tape"][index]], background_color, amount)
+            color = draw.blend(pad_colors[run["tape"][index]], background_color, amount)
             box = (pixel_x, swatch_top, pixel_x + scaled(tape_swatch), swatch_top + scaled(tape_swatch))
             drawer.rounded_rectangle(box, radius=scaled(5), fill=color)
             if slot == 0:
-                drawer.rounded_rectangle(box, radius=scaled(5), outline=blend(text_color, background_color, fraction), width=scaled(3))
+                drawer.rounded_rectangle(box, radius=scaled(5), outline=draw.blend(text_color, background_color, fraction), width=scaled(3))
 
     def draw_blocks(drawer, top, completed):
         hop_index = min(completed, len(runs[1]["hops"]) - 1)
@@ -359,8 +342,8 @@ def draw_race(first_run, second_run, draw):
             color = text_color if current else dim_color
             if current:
                 middle = row_top + swatch / 2
-                drawer.polygon([(scaled(panel_left), middle - scaled(8)), (scaled(panel_left), middle + scaled(8)), (scaled(panel_left + 14), middle)], text_color)
-            swatch_color = pad_colors[block["letter"]] if current else blend(pad_colors[block["letter"]], background_color, 0.6)
+                draw.draw_step_pointer(drawer, scaled(panel_left), middle, supersample, text_color)
+            swatch_color = pad_colors[block["letter"]] if current else draw.blend(pad_colors[block["letter"]], background_color, 0.6)
             drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), swatch_color)
             drawer.text((row_left + swatch / 2, row_top + swatch / 2), block["letter"].upper(), background_color, font=swatch_font, anchor="mm")
             hop_count = block["last"] - block["first"] + 1
@@ -368,12 +351,10 @@ def draw_race(first_run, second_run, draw):
             drawer.text((row_left + swatch + scaled(20), row_top + swatch), f"Pads {block['start']:,} to {block['end']:,}", color, font=row_font, anchor="ld")
 
     def draw_counter(drawer, run, baseline, distance):
-        label_baseline = baseline - counter_size - scaled(20)
+        label_baseline = baseline - counter_font.size - scaled(20)
         draw_marker(drawer, scaled(panel_left), label_baseline - scaled(11), run["robot"])
         drawer.text((scaled(panel_left + 30), label_baseline), f"{run['title']} distance", text_color, font=label_font, anchor="ls")
-        text = str(int(distance)).rjust(counter_digits, "!")
-        drawer.text((scaled(panel_left), baseline), "~" * counter_digits, ghost_color, font=counter_font, anchor="ls")
-        drawer.text((scaled(panel_left), baseline), text, done_color if distance == run["answer"] else text_color, font=counter_font, anchor="ls")
+        draw.draw_segment_digits(drawer, (scaled(panel_left), baseline), int(distance), counter_digits, counter_font, done_color if distance == run["answer"] else text_color)
 
     def save_scene(time):
         completed, fraction = hop_progress(time)
@@ -394,7 +375,7 @@ def draw_race(first_run, second_run, draw):
             marker_color = done_color if finished else run["robot"]
             for ring_radius, ring_fade in glow_rings[::-1]:
                 ring = scaled(ring_radius)
-                drawer.ellipse((center_x - ring, center_y - ring, center_x + ring, center_y + ring), outline=blend(marker_color, background_color, ring_fade), width=scaled(2))
+                drawer.ellipse((center_x - ring, center_y - ring, center_x + ring, center_y + ring), outline=draw.blend(marker_color, background_color, ring_fade), width=scaled(2))
             radius = scaled(robot_radius)
             drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), marker_color, background_color, round(scaled(robot_outline)))
 

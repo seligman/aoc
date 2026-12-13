@@ -11,13 +11,8 @@ OPPOSITE = {"n": "s", "e": "w", "s": "n", "w": "e"}
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 1, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 1)
 
 def parse_rooms(values):
     from grid import Grid
@@ -162,12 +157,11 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     # Rather than walk every step, zoom down through the levels of rooms to the first 
     # mundane room and walk through it, then zoom back out a level at a time, racing 
     # through ever larger rooms, then zoom into the very last room to walk out of it
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     from fractions import Fraction
     import bisect
     import colorsys
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -191,17 +185,10 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     done_color = (90, 230, 110)
     text_color = (255, 255, 255)
     dim_color = (100, 100, 100)
-    ghost_color = (28, 28, 28)
-
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
-    def fade(value, start, end):
-        return max(0, min(1, (value - start) / (end - start)))
 
     names = sorted(templates)
     room_colors = {name: tuple(round(value * 255) for value in colorsys.hsv_to_rgb(index / len(names), 0.55, 0.7)) for index, name in enumerate(names)}
-    floor_colors = {name: blend(color, background_color, 0.8) for name, color in room_colors.items()}
+    floor_colors = {name: draw.blend(color, background_color, 0.8) for name, color in room_colors.items()}
 
     room_count = templates["T"].width()
     top_level = len(level_links)
@@ -418,11 +405,8 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             thumbnails[key] = Image.blend(Image.new("RGB", (room_count, room_count), room_colors[name]), detail, key[2] / 32)
         return thumbnails[key]
 
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
     counter_digits = len(str(answer))
-    test_font = ImageFont.truetype(segment_font_name, 100)
-    counter_size = int(100 * (frame_width - panel_left - view_left) * supersample / test_font.getlength("~" * counter_digits))
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
+    counter_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * supersample, counter_digits))
     row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
     label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
     swatch_font = helpers["get_font"](row_height * 0.5 * supersample / 1.5)
@@ -448,12 +432,12 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
                 drawer.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), room_colors[name])
             elif cell < recurse_size:
                 if box[2] > box[0] and box[3] > box[1]:
-                    thumbnail = get_thumbnail(name, level, fade(cell, flat_size, detail_size))
+                    thumbnail = get_thumbnail(name, level, draw.fade(cell, flat_size, detail_size))
                     canvas.paste(thumbnail.resize((box[2] - box[0], box[3] - box[1]), Image.Resampling.NEAREST), box[:2])
             else:
                 gap = min(max_gap, (cell - recurse_size) * 0.03) * supersample
                 child_size = room_size(level) // room_count
-                letter_amount = fade(cell, *letter_fade_in) * (1 - fade(cell, *letter_fade_out))
+                letter_amount = draw.fade(cell, *letter_fade_in) * (1 - draw.fade(cell, *letter_fade_out))
                 for x_pos in range(room_count):
                     for y_pos in range(room_count):
                         child_x, child_y = origin_x + x_pos * child_size, origin_y + y_pos * child_size
@@ -466,7 +450,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
                             if paint_room(child_name, level - 1, child_x, child_y, gap) and letter_amount > 0:
                                 cell_x, cell_y = to_pixels(child_x + child_size / 2, child_y + child_size / 2)
                                 font = letter_font(int(cell * 0.55 * supersample) // 4 * 4)
-                                drawer.text((cell_x, cell_y), child_name, blend(room_colors[child_name], background_color, 0.6 * letter_amount), font=font, anchor="mm")
+                                drawer.text((cell_x, cell_y), child_name, draw.blend(room_colors[child_name], background_color, 0.6 * letter_amount), font=font, anchor="mm")
             return True
 
         paint_room("T", top_level, 0, 0, 0)
@@ -482,7 +466,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             if pixel_x >= canvas_size or pixel_y >= canvas_size or pixel_x + pixel_size <= 0 or pixel_y + pixel_size <= 0:
                 continue
             cell = pixel_size / room_count / supersample
-            amount = fade(cell, *trail_fade_in) * (1 - fade(cell, *trail_fade_out))
+            amount = draw.fade(cell, *trail_fade_in) * (1 - draw.fade(cell, *trail_fade_out))
             if amount <= 0:
                 continue
             # Show as much detail of the path as will be visible
@@ -493,7 +477,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             for leg_index, leg in enumerate(route["legs"]):
                 leg_amount = amount
                 if leg_index in route["children"]:
-                    leg_amount *= 1 - fade(cell / room_count, *trail_fade_in)
+                    leg_amount *= 1 - draw.fade(cell / room_count, *trail_fade_in)
                 if leg_amount <= 0:
                     continue
                 points = leg["detail"][depth]
@@ -517,7 +501,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
         for route in chain[1:]:
             pixel_x, pixel_y = to_pixels(*route["origin"])
             pixel_size = route["size"] * scale
-            amount = fade(pixel_size, 20 * supersample, 60 * supersample) * (1 - fade(pixel_size, canvas_size * 0.6, canvas_size * 0.95))
+            amount = draw.fade(pixel_size, 20 * supersample, 60 * supersample) * (1 - draw.fade(pixel_size, canvas_size * 0.6, canvas_size * 0.95))
             if amount > 0:
                 overlay_drawer.rectangle((pixel_x, pixel_y, pixel_x + pixel_size, pixel_y + pixel_size), outline=outline_color + (round(255 * amount),), width=outline_width * supersample)
         canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
@@ -539,8 +523,8 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             color = text_color if route["level"] == current_level else dim_color
             if route["level"] == current_level:
                 middle = row_top + swatch / 2
-                frame_drawer.polygon([(panel_left * supersample, middle - 8 * supersample), (panel_left * supersample, middle + 8 * supersample), ((panel_left + 14) * supersample, middle)], text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), room_colors[route["name"]] if route["level"] == current_level else blend(room_colors[route["name"]], background_color, 0.6))
+                draw.draw_step_pointer(frame_drawer, panel_left * supersample, middle, supersample, text_color)
+            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), room_colors[route["name"]] if route["level"] == current_level else draw.blend(room_colors[route["name"]], background_color, 0.6))
             frame_drawer.text((row_left + swatch / 2, row_top + swatch / 2), route["name"], background_color, font=swatch_font, anchor="mm")
             title = "The workshop" if route["level"] == top_level else f"Level {route['level']} room"
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, color, font=label_font, anchor="la")
@@ -548,11 +532,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
 
         # And the step counter
         baseline = (frame_height - view_top) * supersample
-        text = str(int(count)).rjust(counter_digits, "!")
-        pixel_x = panel_left * supersample
-        frame_drawer.text((pixel_x, baseline - counter_size - 20 * supersample), "Steps", text_color, font=label_font, anchor="ls")
-        frame_drawer.text((pixel_x, baseline), "~" * counter_digits, ghost_color, font=counter_font, anchor="ls")
-        frame_drawer.text((pixel_x, baseline), text, done_color if count >= answer else text_color, font=counter_font, anchor="ls")
+        draw.draw_labeled_counter(frame_drawer, panel_left * supersample, baseline, "Steps", label_font, 20 * supersample, int(count), counter_digits, counter_font, done_color if count >= answer else text_color)
 
         helpers["save_frame"](frame.reduce(supersample), frame_drawer)
 

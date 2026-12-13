@@ -6,13 +6,8 @@ DAY_DESC = 'Day 10: Icy Expanse'
 def other_draw(describe, values):
     if describe:
         return "Draw this"
-    print("Drawing frames...")
-    from dummylog import DummyLog
     import animate
-    animate.prep()
-    calc(DummyLog(), values, 2, draw=animate)
-    print("Creating final mp4...")
-    animate.create_mp4(DAY_NUM, rate=30)
+    animate.draw_from_calc(DAY_NUM, calc, values, 2)
 
 def calc(log, values, mode, draw=None):
     # from parsers import get_ints, get_floats
@@ -168,10 +163,9 @@ def solve_broadcast(robots, targets, cells, dirs):
             heapq.heappush(heap, (next_cost + next_h, -next_cost, next_state))
 
 def draw_regions(regions, dirs, draw):
-    from PIL import ImageDraw, ImageFont
+    from PIL import ImageDraw
     from grid import Point
     import math
-    import os
 
     helpers = draw.get_helpers()
 
@@ -187,7 +181,6 @@ def draw_regions(regions, dirs, draw):
     shelter_color = (150, 120, 30)
     robot_color = (255, 110, 60)
     safe_color = (90, 230, 110)
-    ghost_color = (28, 28, 28)
     text_color = (255, 255, 255)
     flash_color = (255, 255, 255)
     trail_color = (170, 170, 170)
@@ -239,10 +232,9 @@ def draw_regions(regions, dirs, draw):
     offset_y = (frame_height - total_rows * pitch) // 2
     cell_size, line_size = pitch * supersample, supersample
 
-    segment_font_name = os.path.join("Helpers", "Font-DSEG14Classic-Bold.ttf")
     counter_size, footer_size = int(cell_size * 2.4), int(cell_size * 3)
-    counter_font = ImageFont.truetype(segment_font_name, counter_size)
-    footer_font = ImageFont.truetype(segment_font_name, footer_size)
+    counter_font = draw.segment_font(counter_size)
+    footer_font = draw.segment_font(footer_size)
     symbol_font = helpers["get_font"](footer_size)
 
     def layout_pixels(column, row):
@@ -272,15 +264,9 @@ def draw_regions(regions, dirs, draw):
             max(start_y, end_y) + half_width,
         ), trail_color)
 
-    def blend(start_color, end_color, amount):
-        return tuple(round(start + (end - start) * amount) for start, end in zip(start_color, end_color))
-
     def direction_at(path, step):
         return dirs[path[step]] if step < len(path) else Point(0, 0)
 
-    def draw_digits(drawer, pixel_x, baseline, text, font, color):
-        drawer.text((pixel_x, baseline), "~" * len(text), ghost_color, font=font, anchor="ls")
-        drawer.text((pixel_x, baseline), text, color, font=font, anchor="ls")
 
     def draw_counter(drawer, index, count):
         left, top, right, bottom = bounds[index]
@@ -289,7 +275,7 @@ def draw_regions(regions, dirs, draw):
         text = str(count).rjust(len(str(step_counts[index])), "!")
         pixel_x = (start_x + end_x - counter_font.getlength(text)) / 2
         baseline = label_top + (label_rows * cell_size + counter_size) / 2
-        draw_digits(drawer, pixel_x, baseline, text, counter_font, safe_color if count == step_counts[index] else text_color)
+        draw.draw_segment_digits(drawer, (pixel_x, baseline), text, len(text), counter_font, safe_color if count == step_counts[index] else text_color)
 
     def draw_footer(drawer, counts):
         parts = []
@@ -304,7 +290,7 @@ def draw_regions(regions, dirs, draw):
         pixel_x = (frame_width * supersample - sum(font.getlength(text) for text, font, color in parts)) / 2
         for text, font, color in parts:
             if font is footer_font:
-                draw_digits(drawer, pixel_x, baseline, text, font, color)
+                draw.draw_segment_digits(drawer, (pixel_x, baseline), text, len(text), font, color)
             else:
                 drawer.text((pixel_x, baseline), text, color, font=font, anchor="ls")
             pixel_x += font.getlength(text)
@@ -340,14 +326,14 @@ def draw_regions(regions, dirs, draw):
                     shift = progress
                 else:
                     impact = math.sin(math.pi * progress)
-                    fill_cell(drawer, index, destination, blend(crystal_color, flash_color, impact * bump_flash))
+                    fill_cell(drawer, index, destination, draw.blend(crystal_color, flash_color, impact * bump_flash))
                     shift = impact * bump_distance
                     destination = robot
                 location = Point(robot.x + direction.x * shift, robot.y + direction.y * shift)
                 if destination != robot:
                     draw_trail(drawer, index, robot, location)
                 safety = (robot in targets) * (1 - progress) + (destination in targets) * progress
-                robot_spots.append((index, location, blend(robot_color, safe_color, safety)))
+                robot_spots.append((index, location, draw.blend(robot_color, safe_color, safety)))
         for index, location, color in robot_spots:
             center_x, center_y = cell_center(index, location)
             radius = cell_size * robot_radius
