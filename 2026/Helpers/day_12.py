@@ -544,7 +544,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             frame_drawer.text((row_left + swatch / 2, row_top + swatch / 2), route["name"], background_color, font=swatch_font, anchor="mm")
             title = "The workshop" if route["level"] == top_level else f"Level {route['level']} room"
             frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, color, font=label_font, anchor="la")
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), f"{route['size']:,} × {route['size']:,} tiles", color, font=row_font, anchor="ld")
+            frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), f"{route['size']:,} \xd7 {route['size']:,} tiles", color, font=row_font, anchor="ld")
 
         # And the step counter
         baseline = (frame_height - view_top) * supersample

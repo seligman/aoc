@@ -295,7 +295,7 @@ def draw_regions(regions, dirs, draw):
         parts = []
         for index, count in enumerate(counts):
             if index > 0:
-                parts.append((" × ", symbol_font, text_color))
+                parts.append((" \xd7 ", symbol_font, text_color))
             parts.append((str(count).rjust(len(str(step_counts[index])), "!"), footer_font, safe_color if count == step_counts[index] else text_color))
         parts.append((" = ", symbol_font, text_color))
         parts.append((str(math.prod(counts)).rjust(len(str(final_product)), "!"), footer_font, safe_color if counts == step_counts else text_color))
