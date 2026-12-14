@@ -153,21 +153,20 @@ def calc(log, values, mode, draw=None):
         draw_workshop(templates, layouts, level_links, ret, draw)
     return ret
 
-def draw_workshop(templates, layouts, level_links, answer, draw):
+def draw_workshop(templates, layouts, level_links, answer, movie):
+    import animate as draw
     # Rather than walk every step, zoom down through the levels of rooms to the first 
     # mundane room and walk through it, then zoom back out a level at a time, racing 
     # through ever larger rooms, then zoom into the very last room to walk out of it
     from PIL import Image, ImageDraw
     from fractions import Fraction
+    from functools import lru_cache
     import bisect
-    import colorsys
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height = 1100, 62
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height = movie.panel_left, 62
     zoom_frames, settle_frames, walk_frames, frames_per_step = 45, 10, 75, 4
     start_hold_frames, end_hold_frames, final_zoom_frames = 60, 150, 150
     flat_size, detail_size, recurse_size, max_gap = 2, 8, 20, 1.5
@@ -177,17 +176,17 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     detail_depth, path_detail_size = 2, 1.5
     half = Fraction(1, 2)
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     line_color = (24, 24, 24)
     trail_color = (255, 255, 255)
     outline_color = (255, 255, 255)
     walker_color = (255, 110, 60)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
 
     names = sorted(templates)
-    room_colors = {name: tuple(round(value * 255) for value in colorsys.hsv_to_rgb(index / len(names), 0.55, 0.7)) for index, name in enumerate(names)}
+    room_colors = {name: draw.hue(index / len(names)) for index, name in enumerate(names)}
     floor_colors = {name: draw.blend(color, background_color, 0.8) for name, color in room_colors.items()}
 
     room_count = templates["T"].width()
@@ -328,25 +327,17 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
         origin_x, origin_y = route["origin"]
         return (origin_x + route["size"] / 2, origin_y + route["size"] / 2, route["size"])
 
-    # Zoom so the point that's in the same spot on screen in both views stays put
-    def zoom_view(start, end, amount):
-        (start_x, start_y, start_size), (end_x, end_y, end_size) = start, end
-        fixed_x = start_x + (end_x - start_x) * start_size / (start_size - end_size)
-        fixed_y = start_y + (end_y - start_y) * start_size / (start_size - end_size)
-        size = math.exp(math.log(start_size) + (math.log(end_size) - math.log(start_size)) * draw.ease(amount))
-        return (fixed_x + (start_x - fixed_x) * size / start_size, fixed_y + (start_y - fixed_y) * size / start_size, size)
-
     plan = []
     def hold(view, count, chain, frames):
         plan.extend([(view, count, chain)] * frames)
 
     def zoom(start, end, count, chain, frames):
-        for frame in range(1, frames + 1):
-            plan.append((zoom_view(start, end, frame / frames), count, chain))
+        for amount in draw.tween(frames):
+            plan.append((draw.zoom_view(start, end, amount), count, chain))
 
     def walk(view, start, end, chain, frames):
-        for frame in range(1, frames + 1):
-            plan.append((view, start + Fraction(end - start) * frame / frames, chain))
+        for position in draw.tween(frames, Fraction(start), end):
+            plan.append((view, position, chain))
 
     # Zoom in to the first mundane room and walk through it, starting at the edge of the
     # workshop, half a step before the first tile
@@ -384,42 +375,24 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
     hold(room_view(top), count, last_chain, end_hold_frames)
 
     canvas_size = view_size * supersample
-    font_cache = {}
-    def letter_font(size):
-        if size not in font_cache:
-            font_cache[size] = helpers["get_font"](size / 1.5)
-        return font_cache[size]
-
-    thumbnails = {}
-    def get_thumbnail(name, level, amount):
-        key = (name, level == 0, round(amount * 32))
-        if key not in thumbnails:
-            detail = Image.new("RGB", (room_count, room_count))
-            for x_pos in range(room_count):
-                for y_pos in range(room_count):
-                    if level == 0:
-                        color = floor_colors[name] if layouts[name][x_pos, y_pos] == "." else room_colors[name]
-                    else:
-                        color = room_colors[templates[name][x_pos, y_pos]]
-                    detail.putpixel((x_pos, y_pos), color)
-            thumbnails[key] = Image.blend(Image.new("RGB", (room_count, room_count), room_colors[name]), detail, key[2] / 32)
-        return thumbnails[key]
+    @lru_cache(maxsize=None)
+    def get_thumbnail(name, mundane, shade):
+        detail = Image.new("RGB", (room_count, room_count))
+        for x_pos in range(room_count):
+            for y_pos in range(room_count):
+                if mundane:
+                    color = floor_colors[name] if layouts[name][x_pos, y_pos] == "." else room_colors[name]
+                else:
+                    color = room_colors[templates[name][x_pos, y_pos]]
+                detail.putpixel((x_pos, y_pos), color)
+        return Image.blend(Image.new("RGB", detail.size, room_colors[name]), detail, shade / 32)
 
     counter_digits = len(str(answer))
-    counter_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * supersample, counter_digits))
-    row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
-    swatch_font = helpers["get_font"](row_height * 0.5 * supersample / 1.5)
-
-    def save_scene(view, count, chain):
-        center_x, center_y, size = view
-        scale = canvas_size / size
-        left, top_edge = center_x - size / 2, center_y - size / 2
-        canvas = Image.new("RGB", (canvas_size, canvas_size), line_color)
-        drawer = ImageDraw.Draw(canvas)
-
-        def to_pixels(x_pos, y_pos):
-            return (x_pos - left) * scale, (y_pos - top_edge) * scale
+    def render(pose):
+        view, count, chain = pose
+        size = view[2]
+        to_pixels, scale, _ = draw.view_transform(view, canvas_size)
+        canvas, drawer = draw.make_new_frame(canvas_size, canvas_size, line_color)
 
         def paint_room(name, level, origin_x, origin_y, inset):
             pixel_x, pixel_y = to_pixels(origin_x, origin_y)
@@ -432,12 +405,12 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
                 drawer.rectangle((box[0], box[1], box[2] - 1, box[3] - 1), room_colors[name])
             elif cell < recurse_size:
                 if box[2] > box[0] and box[3] > box[1]:
-                    thumbnail = get_thumbnail(name, level, draw.fade(cell, flat_size, detail_size))
+                    thumbnail = get_thumbnail(name, level == 0, round(draw.fade(cell, flat_size, detail_size) * 32))
                     canvas.paste(thumbnail.resize((box[2] - box[0], box[3] - box[1]), Image.Resampling.NEAREST), box[:2])
             else:
                 gap = min(max_gap, (cell - recurse_size) * 0.03) * supersample
                 child_size = room_size(level) // room_count
-                letter_amount = draw.fade(cell, *letter_fade_in) * (1 - draw.fade(cell, *letter_fade_out))
+                letter_amount = draw.fade_in_out(cell, letter_fade_in, letter_fade_out)
                 for x_pos in range(room_count):
                     for y_pos in range(room_count):
                         child_x, child_y = origin_x + x_pos * child_size, origin_y + y_pos * child_size
@@ -449,7 +422,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
                             child_name = templates[name][x_pos, y_pos]
                             if paint_room(child_name, level - 1, child_x, child_y, gap) and letter_amount > 0:
                                 cell_x, cell_y = to_pixels(child_x + child_size / 2, child_y + child_size / 2)
-                                font = letter_font(int(cell * 0.55 * supersample) // 4 * 4)
+                                font = draw.get_font((int(cell * 0.55 * supersample) // 4 * 4) / 1.5)
                                 drawer.text((cell_x, cell_y), child_name, draw.blend(room_colors[child_name], background_color, 0.6 * letter_amount), font=font, anchor="mm")
             return True
 
@@ -457,8 +430,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
 
         # Draw the route through each room, the parts that have been walked in bright 
         # lines, and figure out where the walker is in each of the rooms
-        overlay = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
-        overlay_drawer = ImageDraw.Draw(overlay)
+        overlay, overlay_drawer = draw.overlay(canvas_size)
         walker = None
         for route in sorted(routes, key=lambda route: -route["level"]):
             pixel_x, pixel_y = to_pixels(*route["origin"])
@@ -466,7 +438,7 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
             if pixel_x >= canvas_size or pixel_y >= canvas_size or pixel_x + pixel_size <= 0 or pixel_y + pixel_size <= 0:
                 continue
             cell = pixel_size / room_count / supersample
-            amount = draw.fade(cell, *trail_fade_in) * (1 - draw.fade(cell, *trail_fade_out))
+            amount = draw.fade_in_out(cell, trail_fade_in, trail_fade_out)
             if amount <= 0:
                 continue
             # Show as much detail of the path as will be visible
@@ -496,50 +468,37 @@ def draw_workshop(templates, layouts, level_links, answer, draw):
                 if walker is None:
                     walker = location
                 else:
-                    walker = (walker[0] + (location[0] - walker[0]) * amount, walker[1] + (location[1] - walker[1]) * amount)
+                    walker = draw.mix(walker, location, amount)
         # Outline the rooms on the way down, so it's clear which room is being zoomed into
         for route in chain[1:]:
             pixel_x, pixel_y = to_pixels(*route["origin"])
             pixel_size = route["size"] * scale
-            amount = draw.fade(pixel_size, 20 * supersample, 60 * supersample) * (1 - draw.fade(pixel_size, canvas_size * 0.6, canvas_size * 0.95))
+            amount = draw.fade_in_out(pixel_size, movie.scale(20, 60), (canvas_size * 0.6, canvas_size * 0.95))
             if amount > 0:
                 overlay_drawer.rectangle((pixel_x, pixel_y, pixel_x + pixel_size, pixel_y + pixel_size), outline=outline_color + (round(255 * amount),), width=outline_width * supersample)
-        canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
+        canvas = draw.composite(canvas, overlay)
         drawer = ImageDraw.Draw(canvas)
         if walker is not None:
             walker_x, walker_y = to_pixels(*walker)
             radius = walker_radius * supersample
-            drawer.ellipse((walker_x - radius, walker_y - radius, walker_x + radius, walker_y + radius), done_color if count >= answer else walker_color, background_color, supersample)
+            draw.circle(drawer, (walker_x, walker_y), radius, done_color if count >= answer else walker_color, background_color, supersample)
 
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(canvas, (view_left * supersample, view_top * supersample))
+        frame = movie.frame(canvas=canvas)
 
         # Show which level of room is being looked at
         current_level = max(0, min(top_level, round(math.log(size, room_count) - 1)))
         for row, route in enumerate(chain):
-            row_top = (view_top + row * row_height) * supersample
-            swatch = int(row_height * 0.8) * supersample
-            row_left = (panel_left + 30) * supersample
-            color = text_color if route["level"] == current_level else dim_color
-            if route["level"] == current_level:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(frame_drawer, panel_left * supersample, middle, supersample, text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), room_colors[route["name"]] if route["level"] == current_level else draw.blend(room_colors[route["name"]], background_color, 0.6))
-            frame_drawer.text((row_left + swatch / 2, row_top + swatch / 2), route["name"], background_color, font=swatch_font, anchor="mm")
             title = "The workshop" if route["level"] == top_level else f"Level {route['level']} room"
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, color, font=label_font, anchor="la")
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), f"{route['size']:,} \xd7 {route['size']:,} tiles", color, font=row_font, anchor="ld")
+            frame.step_row((panel_left, view_top + row * row_height), int(row_height * 0.8),
+                           room_colors[route["name"]], title, route["level"] == current_level, symbol=route["name"],
+                           detail=f"{route['size']:,} \xd7 {route['size']:,} tiles")
 
         # And the step counter
-        baseline = (frame_height - view_top) * supersample
-        draw.draw_labeled_counter(frame_drawer, panel_left * supersample, baseline, "Steps", label_font, 20 * supersample, int(count), counter_digits, counter_font, done_color if count >= answer else text_color)
+        frame.counter((panel_left, frame_height - view_top), "Steps", int(count), counter_digits,
+                      color=done_color if count >= answer else text_color)
+        return frame
 
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
-
-    for frame_number, (view, count, chain) in enumerate(plan):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
-        save_scene(view, count, chain)
+    movie.play(plan, render)
 
 def test(log):
     values = log.decode_values("""

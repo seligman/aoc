@@ -162,26 +162,25 @@ def solve_broadcast(robots, targets, cells, dirs):
             parents[next_state] = (state, dir_idx)
             heapq.heappush(heap, (next_cost + next_h, -next_cost, next_state))
 
-def draw_regions(regions, dirs, draw):
+def draw_regions(regions, dirs, movie):
+    import animate as draw
     from PIL import ImageDraw
     from grid import Point
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
+    frame_width, frame_height, supersample = movie.width, movie.height, movie.supersample
     frames_per_step, start_hold_frames, end_hold_frames = 5, 60, 150
     label_rows, stack_gap, column_gap, footer_rows = 4, 2, 4, 7
     robot_radius, bump_distance, bump_flash, trail_width = 0.38, 0.3, 0.6, 0.2
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     line_color = (50, 50, 50)
     crystal_color = (110, 150, 210)
     ice_color = (20, 28, 40)
     shelter_color = (150, 120, 30)
     robot_color = (255, 110, 60)
     safe_color = (90, 230, 110)
-    text_color = (255, 255, 255)
+    text_color = draw.WHITE
     flash_color = (255, 255, 255)
     trail_color = (170, 170, 170)
 
@@ -235,7 +234,7 @@ def draw_regions(regions, dirs, draw):
     counter_size, footer_size = int(cell_size * 2.4), int(cell_size * 3)
     counter_font = draw.segment_font(counter_size)
     footer_font = draw.segment_font(footer_size)
-    symbol_font = helpers["get_font"](footer_size)
+    symbol_font = draw.get_font(footer_size)
 
     def layout_pixels(column, row):
         return (offset_x + column * pitch) * supersample, (offset_y + row * pitch) * supersample
@@ -267,7 +266,6 @@ def draw_regions(regions, dirs, draw):
     def direction_at(path, step):
         return dirs[path[step]] if step < len(path) else Point(0, 0)
 
-
     def draw_counter(drawer, index, count):
         left, top, right, bottom = bounds[index]
         start_x, label_top = cell_pixels(index, left, bottom + 1)
@@ -287,15 +285,9 @@ def draw_regions(regions, dirs, draw):
         parts.append((str(math.prod(counts)).rjust(len(str(final_product)), "!"), footer_font, safe_color if counts == step_counts else text_color))
         _, footer_top = layout_pixels(0, footer_row)
         baseline = footer_top + (footer_rows * cell_size + footer_size) / 2
-        pixel_x = (frame_width * supersample - sum(font.getlength(text) for text, font, color in parts)) / 2
-        for text, font, color in parts:
-            if font is footer_font:
-                draw.draw_segment_digits(drawer, (pixel_x, baseline), text, len(text), font, color)
-            else:
-                drawer.text((pixel_x, baseline), text, color, font=font, anchor="ls")
-            pixel_x += font.getlength(text)
+        draw.draw_parts(drawer, frame_width * supersample / 2, baseline, parts, footer_font)
 
-    background, background_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
+    background, background_drawer = movie.surface()
     for index, (robots, targets, cells, path) in enumerate(regions):
         left, top, right, bottom = bounds[index]
         start_x, start_y = cell_pixels(index, left, top)
@@ -313,10 +305,10 @@ def draw_regions(regions, dirs, draw):
 
     positions = [list(robots) for robots, targets, cells, path in regions]
 
-    def save_scene(step, sub_frame):
+    def render(step, sub_frame, background, positions):
         progress = sub_frame / frames_per_step
-        frame = background.copy()
-        drawer = ImageDraw.Draw(frame)
+        frame = movie.frame(background.copy())
+        drawer = frame.drawer
         robot_spots = []
         for index, (robots, targets, cells, path) in enumerate(regions):
             direction = direction_at(path, step)
@@ -337,23 +329,22 @@ def draw_regions(regions, dirs, draw):
         for index, location, color in robot_spots:
             center_x, center_y = cell_center(index, location)
             radius = cell_size * robot_radius
-            drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), color, background_color, line_size)
+            draw.circle(drawer, (center_x, center_y), radius, color, background_color, line_size)
         counts = [min(step_count, step + sub_frame // frames_per_step) for step_count in step_counts]
         for index, count in enumerate(counts):
             draw_counter(drawer, index, count)
         draw_footer(drawer, counts)
-        helpers["save_frame"](frame.reduce(supersample), drawer)
+        return frame
 
     total_steps = max(step_counts)
-    total_frames = total_steps * frames_per_step + 1
-    save_scene(0, 0)
-    helpers["copy_last_frame"](start_hold_frames - 1)
+    movie.submit(render, 0, 0, background, positions.copy())
+    movie.hold(start_hold_frames - 1)
     for step in range(total_steps):
         for sub_frame in range(1, frames_per_step + 1):
-            frame_number = step * frames_per_step + sub_frame + 1
-            if frame_number % 100 == 0:
-                print(f"Working on frame {frame_number} of {total_frames}...")
-            save_scene(step, sub_frame)
+            movie.submit(render, step, sub_frame, background, positions.copy())
+        # Subframes share this step's background. Add the next trails to a new one.
+        background = background.copy()
+        background_drawer = ImageDraw.Draw(background)
         for index, (robots, targets, cells, path) in enumerate(regions):
             direction = direction_at(path, step)
             moved = []
@@ -364,7 +355,7 @@ def draw_regions(regions, dirs, draw):
                     robot = destination
                 moved.append(robot)
             positions[index] = moved
-    helpers["copy_last_frame"](end_hold_frames)
+    movie.hold(end_hold_frames)
 
 def test(log):
     values = log.decode_values("""

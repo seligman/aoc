@@ -42,16 +42,15 @@ def calc(log, values, mode, draw=None):
 
     return ret
 
-def draw_barcode(barcode, attempts, pattern, draw):
-    from PIL import Image, ImageDraw
-    import colorsys
+def draw_barcode(barcode, attempts, pattern, movie):
+    import animate as draw
+    from PIL import Image
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height = 1100, 62
+    scaled = movie.pixel
+    frame_width, frame_height, supersample = movie.width, movie.height, movie.supersample
+    view_left, view_top, view_size = movie.view
+    panel_left, row_height = movie.panel_left, 62
     window_columns, tile_pitch, tile_gap, header_gap = 40, 25, 3, 10
     tape_width, tape_top, strip_height, strip_gap = 1000, 34, 6, 2
     fold_label_top, header_top = 256, 278
@@ -63,19 +62,19 @@ def draw_barcode(barcode, attempts, pattern, draw):
     scan_frames, agree_frames, fill_frames, zoom_frames, reprint_frames = 120, 30, 120, 180, 90
     flash_columns, unread_amount, tape_unread_amount = 4, 0.65, 0.5
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     unknown_color = (48, 48, 48)
     glyph_color = (110, 110, 110)
     bar_color = (28, 28, 28)
-    active_color = (255, 110, 60)
+    active_color = draw.ACTIVE
     clash_color = (255, 70, 70)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     flash_color = (255, 255, 255)
 
     color_hues = {"r": 0, "o": 28, "y": 55, "g": 125, "b": 212, "v": 275}
-    tile_colors = {name: tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue / 360, 0.55, 0.7)) for name, hue in color_hues.items()}
+    tile_colors = {name: draw.hue(hue / 360) for name, hue in color_hues.items()}
     tile_colors["?"] = unknown_color
 
     tape_length = len(barcode)
@@ -87,9 +86,8 @@ def draw_barcode(barcode, attempts, pattern, draw):
     reprinted = "".join(pattern[index % answer] if char == "?" else char for index, char in enumerate(barcode))
 
     base_scene = {"period": 1, "read": 0, "clash": None, "state": "reading", "thrown": 0, "fill": 0, "zoom": 0, "reprint": 0, "focus": 0}
-    plan = []
-    def add(frames, **changes):
-        plan.extend([dict(base_scene, **changes)] * frames)
+    timeline = draw.Timeline(**base_scene)
+    add = timeline.add
 
     def try_period(period, settle_frames, tile_frames, clash_frames):
         clash = clash_at[period]
@@ -123,17 +121,14 @@ def draw_barcode(barcode, attempts, pattern, draw):
     add(agree_frames, **finished)
     for frame in range(1, fill_frames + 1):
         add(1, **dict(finished, fill=window_columns * frame / fill_frames))
-    for frame in range(1, zoom_frames + 1):
-        amount = draw.ease(frame / zoom_frames)
-        fill_amount = draw.ease(draw.fade(frame / zoom_frames, 0.1, 1))
+    for progress in draw.tween(zoom_frames):
+        amount = draw.ease(progress)
+        fill_amount = draw.ease(draw.fade(progress, 0.1, 1))
         fill = window_columns * ((answer + flash_columns) / window_columns) ** fill_amount
         add(1, **dict(finished, fill=fill, zoom=amount))
     for frame in range(1, reprint_frames + 1):
         add(1, **dict(finished, fill=answer + flash_columns, zoom=1, reprint=round(tape_length * frame / reprint_frames)))
     add(end_hold_frames, **dict(finished, fill=answer + flash_columns, zoom=1, reprint=tape_length))
-
-    def scaled(value):
-        return round(value * supersample)
 
     strip_count = math.ceil(tape_length / tape_width)
     strip_pitch = strip_height + strip_gap
@@ -177,12 +172,12 @@ def draw_barcode(barcode, attempts, pattern, draw):
 
     counter_digits = len(str(answer))
     counter_gap = 40
-    counter_width = (frame_width - panel_left - view_left - counter_gap) / 2
-    counter_font = draw.segment_font(draw.segment_font_size(counter_width * supersample, counter_digits))
-    title_font = helpers["get_font"](row_height * 0.7 * supersample / 1.5)
-    row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
-    glyph_font = helpers["get_font"](tile_pitch * 0.6 * supersample / 1.5)
+    counter_width = (movie.panel_width - counter_gap) / 2
+    counter_font = movie.digit_font(counter_width, counter_digits)
+    title_font = movie.font(row_height * 0.7)
+    row_font = movie.font(row_height * 0.3)
+    label_font = movie.font(row_height * 0.45)
+    glyph_font = movie.font(tile_pitch * 0.6)
 
     bar_top, bar_height = 215, 30
     bar_right = frame_width - view_left
@@ -190,7 +185,7 @@ def draw_barcode(barcode, attempts, pattern, draw):
     counter_baseline = frame_height - view_top
     counter_lefts = [panel_left, panel_left + counter_width + counter_gap]
 
-    background, background_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
+    background, background_drawer = movie.surface()
     background_drawer.text((scaled(view_left), scaled(view_top)), f"The joined barcode: {tape_length:,} colors, {barcode.count('?'):,} unreadable", dim_color, font=row_font, anchor="la")
     background.paste(dim_tape, (scaled(view_left), scaled(view_top + tape_top)))
     background_drawer.text((scaled(panel_left), scaled(view_top)), "Day 4: Perilous Pier", text_color, font=title_font, anchor="la")
@@ -297,14 +292,14 @@ def draw_barcode(barcode, attempts, pattern, draw):
         elif 0 < scene["reprint"] < tape_length:
             mark_tape(drawer, scene["reprint"] - 1, done_color, 4)
 
-    def list_rows(scene):
-        return [
-            ("reading", active_color, "Folding the barcode", ""),
-            ("clash", clash_color, "Clash, period thrown out", ""),
-            ("agree", done_color, "Every column agrees", ""),
-        ]
+    rows = [
+        ("reading", active_color, "Folding the barcode"),
+        ("clash", clash_color, "Clash, period thrown out"),
+        ("agree", done_color, "Every column agrees"),
+    ]
 
-    def draw_panel(drawer, scene):
+    def draw_panel(frame, scene):
+        drawer = frame.drawer
         thrown = scene["thrown"]
         bar_width = bar_right - panel_left
         if thrown > 0:
@@ -313,38 +308,26 @@ def draw_barcode(barcode, attempts, pattern, draw):
             drawer.rectangle((scaled(bar_right - max(3, bar_width / answer)), scaled(bar_top), scaled(bar_right) - 1, scaled(bar_top + bar_height) - 1), done_color)
         drawer.text((scaled(panel_left), scaled(bar_top + bar_height + 12)), f"{thrown:,} thrown out", dim_color, font=row_font, anchor="la")
 
-        swatch = scaled(row_height)
-        row_left = scaled(panel_left + 30)
-        for row, (state, swatch_color, title, detail) in enumerate(list_rows(scene)):
-            row_top = scaled(list_top + row * list_spacing)
-            current = state == scene["state"]
-            color = text_color if current else dim_color
-            if current:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(drawer, scaled(panel_left), middle, supersample, text_color)
-            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), swatch_color if current else draw.blend(swatch_color, background_color, 0.6))
-            drawer.text((row_left + swatch + scaled(20), row_top), title, color, font=label_font, anchor="la")
-            drawer.text((row_left + swatch + scaled(20), row_top + swatch), detail, color, font=row_font, anchor="ls")
+        for row, (state, color, title) in enumerate(rows):
+            frame.step_row((panel_left, list_top + row * list_spacing), row_height, color, title,
+                           state == scene["state"])
 
         for counter_left, value, counter_color in zip(counter_lefts, [thrown, scene["period"]], [text_color, done_color if scene["state"] == "agree" else text_color]):
             draw.draw_segment_digits(drawer, (scaled(counter_left), scaled(counter_baseline)), value, counter_digits, counter_font, counter_color, show_ghost=False)
 
-    def save_scene(scene):
-        frame = background.copy()
-        drawer = ImageDraw.Draw(frame)
-        draw_tape(frame, drawer, scene)
+    def render(scene):
+        frame = movie.frame(background.copy())
+        drawer = frame.drawer
+        draw_tape(frame.image, drawer, scene)
         label, label_color = fold_label(scene)
-        drawer.text((scaled(view_left), scaled(view_top + fold_label_top)), label, label_color, font=label_font, anchor="ls")
+        frame.text((view_left, view_top + fold_label_top), label, row_height * 0.45, label_color, "ls")
         if scene["zoom"] == 0:
-            drawer.text((scaled(view_left + view_size), scaled(view_top + fold_label_top)), "Top row: each column's color", dim_color, font=row_font, anchor="rs")
+            frame.text((view_left + view_size, view_top + fold_label_top), "Top row: each column's color", row_height * 0.3, dim_color, "rs")
         draw_fold(drawer, scene)
-        draw_panel(drawer, scene)
-        helpers["save_frame"](frame.reduce(supersample), drawer)
+        draw_panel(frame, scene)
+        return frame
 
-    for frame_number, scene in enumerate(plan):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
-        save_scene(scene)
+    movie.play(timeline.frames, render)
 
 def test(log):
     values = log.decode_values("""

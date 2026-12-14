@@ -142,16 +142,15 @@ def calc(log, values, mode, draw=None):
 
     return f"{answer[0]},{answer[1]}"
 
-def draw_lava(directions, rounds, pivots, target, answer, draw):
+def draw_lava(directions, rounds, pivots, target, answer, movie):
+    import animate as draw
     from PIL import Image, ImageDraw, ImageFilter
     from collections import defaultdict
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height = 1100, 62
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height = movie.panel_left, 62
     start_hold_frames, end_hold_frames = 60, 150
     pin_drop_frames, pin_fall_frames, pin_spread_frames = 120, 24, 90
     found_hold_frames, trail_frames, trail_hold_frames, zoom_frames = 30, 180, 30, 75
@@ -160,18 +159,18 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
     spot_radius, line_width, arrow_size, pin_radius = 4, 2, 7, 4.5
     dash_length, gap_length, question_size = 6, 5, 19
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     rock_color = (14, 8, 6)
     lava_color = (120, 32, 8)
     pin_color = (255, 214, 120)
     early_color = (255, 220, 110)
     late_color = (170, 20, 12)
-    active_color = (255, 110, 60)
+    active_color = draw.ACTIVE
     trail_color = (255, 255, 255)
     target_color = (192, 192, 255)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     link_color = (60, 52, 70)
     unknown_color = (150, 150, 205)
     ember_color = (235, 125, 60)
@@ -266,7 +265,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
         for point in all_points:
             pixel_x, pixel_y = to_pixels(point)
             spot_x, spot_y = pixel_x * lava_resolution / canvas_size, pixel_y * lava_resolution / canvas_size
-            heat_drawer.ellipse((spot_x - 2, spot_y - 2, spot_x + 2, spot_y + 2), 60)
+            draw.circle(heat_drawer, (spot_x, spot_y), 2, 60)
         heat = heat.filter(ImageFilter.GaussianBlur(lava_resolution / 14))
         peak = max(1, max(heat.getdata()))
         channels = [heat.point([round(rock + (lava - rock) * min(1, value / peak) ** 1.5) for value in range(256)]) for rock, lava in zip(rock_color, lava_color)]
@@ -274,52 +273,21 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
 
     lava = make_lava()
 
-    def partial_point(start, end, amount):
-        return (start[0] + (end[0] - start[0]) * amount, start[1] + (end[1] - start[1]) * amount)
-
-    def solid_line(drawer, start, end, color, width):
-        drawer.line([start, end], color, width=max(1, round(width * supersample)))
-
-    def dashed_line(drawer, start, end, color, width):
-        length = math.hypot(end[0] - start[0], end[1] - start[1])
-        period = (dash_length + gap_length) * supersample
-        offset = 0
-        while offset < length:
-            dash_end = min(length, offset + dash_length * supersample)
-            solid_line(drawer, partial_point(start, end, offset / length), partial_point(start, end, dash_end / length), color, width)
-            offset += period
-
-    def arrow_head(drawer, start, end, color, size):
-        length = math.hypot(end[0] - start[0], end[1] - start[1])
-        if length < 1:
-            return
-        unit_x, unit_y = (end[0] - start[0]) / length, (end[1] - start[1]) / length
-        tip_x, tip_y = end[0] - unit_x * spot_radius * supersample, end[1] - unit_y * spot_radius * supersample
-        back = size * supersample
-        drawer.polygon([
-            (tip_x, tip_y),
-            (tip_x - unit_x * back - unit_y * back / 2, tip_y - unit_y * back + unit_x * back / 2),
-            (tip_x - unit_x * back + unit_y * back / 2, tip_y - unit_y * back - unit_x * back / 2),
-        ], color)
-
     def draw_link(drawer, index, color, amount=1, width=line_width, with_head=True):
         kind, name, others = directions[index]
-        if amount <= 0:
-            return
+        width *= supersample
         if kind == "from":
-            start, end = spot_pixels(others[0]), spot_pixels(name)
-            solid_line(drawer, start, partial_point(start, end, amount), color, width)
-            if amount >= 1 and with_head:
-                arrow_head(drawer, start, end, color, arrow_size)
+            draw.line(drawer, spot_pixels(others[0]), spot_pixels(name), color, width, amount=amount,
+                      arrow=arrow_size * supersample if with_head else 0, inset=spot_radius * supersample)
         else:
-            first, second, middle = spot_pixels(others[0]), spot_pixels(others[1]), spot_pixels(name)
-            dashed_line(drawer, first, partial_point(first, middle, amount), color, width)
-            dashed_line(drawer, second, partial_point(second, middle, amount), color, width)
+            for source in others:
+                draw.line(drawer, spot_pixels(source), spot_pixels(name), color, width, amount=amount,
+                          dash=movie.scale(dash_length, gap_length))
 
     def draw_spot(drawer, name, color, scale=1):
         pixel_x, pixel_y = spot_pixels(name)
         radius = spot_radius * supersample * scale
-        drawer.ellipse((pixel_x - radius, pixel_y - radius, pixel_x + radius, pixel_y + radius), color, background_color, supersample)
+        draw.circle(drawer, (pixel_x, pixel_y), radius, color, background_color, supersample)
 
     def draw_pin(drawer, name, color, drop=0):
         pixel_x, pixel_y = spot_pixels(name)
@@ -327,18 +295,15 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
         radius = pin_radius * supersample
         head_y = pixel_y - radius * 2.2
         drawer.polygon([(pixel_x - radius * 0.85, head_y + radius * 0.5), (pixel_x + radius * 0.85, head_y + radius * 0.5), (pixel_x, pixel_y)], color)
-        drawer.ellipse((pixel_x - radius, head_y - radius, pixel_x + radius, head_y + radius), color, background_color, supersample)
-        drawer.ellipse((pixel_x - radius * 0.35, head_y - radius * 0.35, pixel_x + radius * 0.35, head_y + radius * 0.35), draw.blend(color, background_color, 0.6))
+        draw.circle(drawer, (pixel_x, head_y), radius, color, background_color, supersample)
+        draw.circle(drawer, (pixel_x, head_y), radius * 0.35, draw.blend(color, background_color, 0.6))
 
     counter_digits = 3
-    counter_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * 0.42 * supersample, counter_digits))
-    title_font = helpers["get_font"](40 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](22 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
-    small_font = helpers["get_font"](15 * supersample / 1.5)
-    map_font = helpers["get_font"](20 * supersample / 1.5)
-    big_font = helpers["get_font"](30 * supersample / 1.5)
-    question_font = helpers["get_font"](question_size * supersample / 1.5)
+    label_font = movie.font(row_height * 0.45)
+    small_font = movie.font(15)
+    map_font = movie.font(20)
+    big_font = movie.font(30)
+    question_font = movie.font(question_size)
 
     shovel_text = f"{shovel_location[0]},{shovel_location[1]}"
     answer_text = f"{answer[0]},{answer[1]}"
@@ -351,24 +316,17 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
         ("The X", "", done_color),
     ]
 
-    def draw_panel(drawer, state):
+    def draw_panel(frame, state):
+        drawer = frame.drawer
         pixel_left = panel_left * supersample
-        drawer.text((pixel_left, 50 * supersample), "Day 7: Lava Flows", text_color, font=title_font, anchor="lt")
-        drawer.text((pixel_left, 105 * supersample), state["subtitle"], dim_color, font=subtitle_font, anchor="lt")
+        frame.text((panel_left, 50), DAY_DESC, 40, anchor="lt")
+        frame.text((panel_left, 105), state["subtitle"], 22, dim_color, "lt")
         for row, (title, detail, color) in enumerate(rows):
-            current = row == state["row"]
-            row_top = (170 + row * row_height) * supersample
-            swatch = int(row_height * 0.75) * supersample
-            row_left = (panel_left + 30) * supersample
-            if current:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(drawer, pixel_left, middle, supersample, text_color)
-            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if current else draw.blend(color, background_color, 0.6))
-            row_color = text_color if current else dim_color
-            drawer.text((row_left + swatch + 20 * supersample, row_top - 2 * supersample), title, row_color, font=label_font, anchor="la")
+            frame.step_row((panel_left, 170 + row * row_height), int(row_height * 0.75),
+                           color, title, row == state["row"], title_offset=-2)
 
         chart_top, chart_height = 520 * supersample, 150 * supersample
-        chart_width = (frame_width - panel_left - view_left) * supersample
+        chart_width = movie.panel_width * supersample
         drawer.text((pixel_left, chart_top), "Spots found each round", text_color, font=label_font, anchor="lt")
         bar_pitch = chart_width / len(rounds)
         baseline = chart_top + 45 * supersample + chart_height
@@ -384,28 +342,21 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             if amount >= 1:
                 drawer.text((bar_left + bar_pitch * 0.39, bar_top - 6 * supersample), str(count), dim_color, font=small_font, anchor="mb")
 
-        baseline = (frame_height - view_top) * supersample
-        draw.draw_labeled_counter(drawer, pixel_left, baseline, state["counter_label"], label_font, 20 * supersample, state["counter"], counter_digits, counter_font, done_color if state["counter_done"] else text_color)
+        frame.counter((panel_left, frame_height - view_top), state["counter_label"], state["counter"],
+                      counter_digits, movie.panel_width * 0.42, done_color if state["counter_done"] else text_color)
 
-    frame_count = [0]
+    def render(canvas, state):
+        frame = movie.frame(canvas=canvas)
+        draw_panel(frame, state)
+        return frame
 
     def save_scene(canvas, state):
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(canvas, (view_left * supersample, view_top * supersample))
-        draw_panel(frame_drawer, state)
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
-        frame_count[0] += 1
-        if frame_count[0] % 100 == 0:
-            print(f"Working on frame {frame_count[0]}...")
-
-    def hold(frames):
-        helpers["copy_last_frame"](frames)
-        frame_count[0] += frames
+        movie.submit(render, canvas, dict(state, bars=state["bars"].copy()))
 
     def label_spot(drawer, location, text, color):
         pixel_x, pixel_y = to_pixels(location)
         radius = 13 * supersample
-        drawer.ellipse((pixel_x - radius, pixel_y - radius, pixel_x + radius, pixel_y + radius), None, color, 3 * supersample)
+        draw.circle(drawer, (pixel_x, pixel_y), radius, None, color, 3 * supersample)
         drawer.text((pixel_x + radius + 8 * supersample, pixel_y), text, color, font=map_font, anchor="lm", stroke_width=3 * supersample, stroke_fill=background_color)
 
     state = {
@@ -427,10 +378,10 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             extra(drawer)
         for name in pins_landed:
             draw_pin(drawer, name, pin_colors[name])
-        return canvas, drawer
+        return canvas
 
     save_scene(lava, state)
-    hold(start_hold_frames - 1)
+    movie.hold(start_hold_frames - 1)
 
     pin_starts = {name: index * pin_spread_frames / len(pin_names) for index, name in enumerate(pin_names)}
     for frame in range(1, pin_drop_frames + 1):
@@ -442,7 +393,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
         pins_landed[:] = [name for name in pin_names if frame >= pin_starts[name] + pin_fall_frames]
         state["bars"][0] = len(pins_landed) / len(pin_names)
         state["counter"] = len(pins_landed)
-        save_scene(part_one_canvas(falling_pins)[0], state)
+        save_scene(part_one_canvas(falling_pins), state)
 
     state["row"] = 1
     for round_index in range(1, len(rounds)):
@@ -465,7 +416,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             state["counter"] = sum(round_counts[:round_index]) + round(len(new_spots) * pop)
             if round_index == last_round and frame == frames:
                 state["shovel"], state["counter_done"] = True, True
-            save_scene(part_one_canvas(growing_round)[0], state)
+            save_scene(part_one_canvas(growing_round), state)
         for index in links:
             draw_link(base_drawer, index, color)
         for name in new_spots:
@@ -475,8 +426,8 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
         label_spot(drawer, shovel_location, f"SHOVEL {shovel_text}", done_color)
 
     state["row"] = 2
-    save_scene(part_one_canvas(shovel_marker)[0], state)
-    hold(found_hold_frames - 1)
+    save_scene(part_one_canvas(shovel_marker), state)
+    movie.hold(found_hold_frames - 1)
 
     trail_links = defaultdict(list)
     for index in shovel_sources:
@@ -500,13 +451,13 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             if level == 0:
                 for index in trail_links[level]:
                     pin_colors[directions[index][1]] = draw.blend(pin_color, trail_color, amount)
-            save_scene(part_one_canvas(tracing)[0], state)
+            save_scene(part_one_canvas(tracing), state)
         for index in trail_links[level]:
             if directions[index][0] != "at":
                 draw_link(base_drawer, index, trail_color, 1, line_width * 1.6, False)
                 for name in link_names(directions[index]):
                     draw_spot(base_drawer, name, trail_color, 0.8)
-    hold(trail_hold_frames)
+    movie.hold(trail_hold_frames)
 
     def paint_part_one(drawer):
         for round_index in range(1, len(rounds)):
@@ -526,7 +477,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
 
     def view_between(amount):
         (start_left, start_top, start_span), (end_left, end_top, end_span) = part_one_view, part_two_view
-        span = math.exp(math.log(start_span) + (math.log(end_span) - math.log(start_span)) * amount)
+        span = math.exp(draw.lerp(math.log(start_span), math.log(end_span), amount))
         travel = (start_span - span) / (start_span - end_span)
         return (start_left + (end_left - start_left) * travel, start_top + (end_top - start_top) * travel, span)
 
@@ -553,8 +504,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
     def draw_question(drawer, name, color):
         drawer.text(spot_pixels(name), "?", color, font=question_font, anchor="mm", stroke_width=supersample, stroke_fill=background_color)
 
-    for frame in range(1, fade_frames + 1):
-        amount = draw.ease(frame / fade_frames)
+    for amount in draw.tween(fade_frames, easing=draw.ease):
         canvas = Image.blend(base, link_layer, amount)
         drawer = ImageDraw.Draw(canvas)
         for name in unknown_names:
@@ -590,13 +540,13 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             if age < flash_frames:
                 pixel_x, pixel_y = spot_pixels(name)
                 radius = (6 + age) * supersample
-                drawer.ellipse((pixel_x - radius, pixel_y - radius, pixel_x + radius, pixel_y + radius), None, draw.blend(active_color, cooled_color, age / flash_frames), supersample * 2)
+                draw.circle(drawer, (pixel_x, pixel_y), radius, None, draw.blend(active_color, cooled_color, age / flash_frames), supersample * 2)
         for name in front:
             if name != target:
                 draw_question(drawer, name, active_color)
                 pixel_x, pixel_y = spot_pixels(name)
                 radius = 13 * supersample
-                drawer.ellipse((pixel_x - radius, pixel_y - radius, pixel_x + radius, pixel_y + radius), None, active_color, supersample * 2)
+                draw.circle(drawer, (pixel_x, pixel_y), radius, None, active_color, supersample * 2)
         pixel_x, pixel_y = spot_pixels(target)
         drawer.text((pixel_x, pixel_y), "?", target_color, font=big_font, anchor="mm", stroke_width=supersample * 2, stroke_fill=background_color)
         state["counter"] = done_steps
@@ -612,7 +562,7 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             if name not in eliminated_at and name != target:
                 draw_question(drawer, name, unknown_color)
         move = draw.ease(frame / settle_frames)
-        pixel_x, pixel_y = partial_point(start_pixels, end_pixels, move)
+        pixel_x, pixel_y = draw.mix(start_pixels, end_pixels, move)
         mark = draw.ease(draw.fade(frame, settle_frames, settle_frames + mark_frames))
         if mark <= 0:
             drawer.text((pixel_x, pixel_y), "?", target_color, font=big_font, anchor="mm", stroke_width=supersample, stroke_fill=background_color)
@@ -624,12 +574,12 @@ def draw_lava(directions, rounds, pivots, target, answer, draw):
             for direction in (1, -1):
                 start = (pixel_x - arm, pixel_y - arm * direction)
                 end = (pixel_x + arm, pixel_y + arm * direction)
-                solid_line(drawer, start, partial_point(start, end, mark), background_color, 16)
-                solid_line(drawer, start, partial_point(start, end, mark), mark_color, 10)
+                draw.line(drawer, start, end, background_color, 16 * supersample, amount=mark)
+                draw.line(drawer, start, end, mark_color, 10 * supersample, amount=mark)
             if mark >= 1:
                 drawer.text((pixel_x + arm + 14 * supersample, pixel_y), f"X {answer_text}", done_color, font=big_font, anchor="lm", stroke_width=3 * supersample, stroke_fill=background_color)
         save_scene(canvas, state)
-    hold(end_hold_frames)
+    movie.hold(end_hold_frames)
 
 def test(log):
     values = log.decode_values("""

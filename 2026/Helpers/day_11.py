@@ -94,15 +94,14 @@ def calc(log, values, mode, draw=None):
         draw_warehouse(steps, acc, located, draw)
     return acc if mode == 1 else located
 
-def draw_warehouse(steps, final_acc, answer, draw):
+def draw_warehouse(steps, final_acc, answer, movie):
+    import animate as draw
     from PIL import Image, ImageDraw
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height, visible_rows = 1100, 62, 7
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height, visible_rows = movie.panel_left, 62, 7
     plot_left, plot_right, axis_y, stack_top = 40, 960, 870, 150
     start_hold_frames, end_hold_frames = 60, 150
     prelude_frames_per_line, prelude_hold_frames = 1.2, 45
@@ -114,16 +113,16 @@ def draw_warehouse(steps, final_acc, answer, draw):
     full_span, camera_lookback, camera_lookahead, camera_margin, camera_smoothing = 30.6, 2, 6, 0.12, 0.3
     target = 2026
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     axis_color = (120, 120, 120)
     tick_color = (90, 90, 90)
-    active_color = (255, 110, 60)
+    active_color = draw.ACTIVE
     trail_color = (255, 255, 255)
     mirror_color = (192, 192, 255)
     cut_color = (255, 255, 255)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     plasma_colors = [
         (13, 8, 135), (75, 3, 161), (125, 3, 168), (168, 34, 150), (203, 70, 121),
         (229, 107, 93), (248, 148, 65), (253, 195, 40), (240, 249, 33),
@@ -180,9 +179,6 @@ def draw_warehouse(steps, final_acc, answer, draw):
     acc_path = [target] + [step["acc"][1] for step in steps]
     prelude_camera = fit_camera([to_log(value) for value in acc_path] + anchors, 0.6)
 
-    def mix_camera(start, end, amount):
-        return (draw.lerp(start[0], end[0], amount), draw.lerp(start[1], end[1], amount))
-
     def screen_x(value_log, camera):
         low, high = camera
         return plot_left + (value_log - low) / (high - low) * (plot_right - plot_left)
@@ -231,25 +227,19 @@ def draw_warehouse(steps, final_acc, answer, draw):
     tower_unit = (axis_y - stack_top) * 0.8 / sum(tower_weights)
 
     canvas_size = view_size * supersample
-    title_font = helpers["get_font"](46 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](26 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
-    row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
-    swatch_font = helpers["get_font"](row_height * 0.5 * supersample / 1.5)
-    caption_font = helpers["get_font"](22 * supersample / 1.5)
-    tick_font = helpers["get_font"](18 * supersample / 1.5)
-    marker_font = helpers["get_font"](20 * supersample / 1.5)
+    caption_font = movie.font(22)
+    tick_font = movie.font(18)
+    marker_font = movie.font(20)
 
     big_digits = len(str(answer))
     small_digits = 3
-    big_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * supersample, big_digits))
-    small_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * 0.36 * supersample, small_digits))
+    big_font = movie.digit_font(movie.panel_width, big_digits)
+    small_font = movie.digit_font(movie.panel_width * 0.36, small_digits)
 
     instruction_hues = {False: 0.5, True: 0.72}
-    import colorsys
-    instruction_colors = {mirror: tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue, 0.55, 0.7)) for mirror, hue in instruction_hues.items()}
+    instruction_colors = {mirror: draw.hue(hue) for mirror, hue in instruction_hues.items()}
 
-    legend_width, legend_height = frame_width - panel_left - view_left, 22
+    legend_width, legend_height = movie.panel_width, 22
     legend_bar = Image.new("RGB", (legend_width * supersample, legend_height * supersample))
     legend_drawer = ImageDraw.Draw(legend_bar)
     for column in range(legend_width * supersample):
@@ -271,13 +261,6 @@ def draw_warehouse(steps, final_acc, answer, draw):
         if step["mirror"]:
             return f"{who} flips over {half_text(step['amount'])}"
         return f"{who} slides by {'+' if step['amount'] >= 0 else ''}{grouped(step['amount'])}"
-
-    def dashed_line(drawer, pixel_x, top, bottom, color, width):
-        dash = 12 * supersample
-        position = top
-        while position < bottom:
-            drawer.line((pixel_x, position, pixel_x, min(bottom, position + dash * 0.6)), color, width)
-            position += dash
 
     def draw_axis(drawer, camera, strength):
         low, high = camera
@@ -303,14 +286,10 @@ def draw_warehouse(steps, final_acc, answer, draw):
         box = (left * supersample, top * supersample, max(left + 1, right) * supersample, (top + height) * supersample)
         drawer.rectangle(box, color, outline, supersample if outline != background_color else max(1, supersample // 2))
 
-    def draw_counter(drawer, pixel_x, baseline, label, text, digits, font, color):
-        draw.draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, 16 * supersample, text, digits, font, color)
-
-    def draw_panel(drawer, part, scroll, current, prelude):
-        left = panel_left * supersample
-        drawer.text((left, view_top * supersample), "Day 11: Sprawling Warehouse", text_color, font=title_font, anchor="la")
+    def draw_panel(frame, part, scroll, current):
+        frame.text((panel_left, view_top), DAY_DESC, 46)
         subtitle = "Part 1: following item 2026 through the program" if part == 1 else "Part 2: folding the whole number line"
-        drawer.text((left, (view_top + 62) * supersample), subtitle, dim_color, font=subtitle_font, anchor="la")
+        frame.text((panel_left, view_top + 62), subtitle, 26, dim_color)
         list_top = view_top + 135
         middle_row = visible_rows // 2
         for index in range(math.floor(scroll) - middle_row - 1, math.ceil(scroll) + middle_row + 2):
@@ -320,31 +299,19 @@ def draw_warehouse(steps, final_acc, answer, draw):
             if abs(offset) > middle_row + 0.5:
                 continue
             visibility = 1 - draw.fade(abs(offset), middle_row - 0.5, middle_row + 0.5)
-            row_top = (list_top + (offset + middle_row) * row_height) * supersample
+            row_top = list_top + (offset + middle_row) * row_height
             step = steps[index]
-            is_current = index == current
-            color = draw.blend(background_color, text_color if is_current else dim_color, visibility)
-            swatch = int(row_height * 0.8) * supersample
-            row_left = (panel_left + 30) * supersample
-            if is_current:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(drawer, left, middle, supersample, color)
-            swatch_color = instruction_colors[step["mirror"]]
-            if not is_current:
-                swatch_color = draw.blend(swatch_color, background_color, 0.6)
-            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), draw.blend(background_color, swatch_color, visibility))
-            drawer.text((row_left + swatch / 2, row_top + swatch / 2), "-" if step["mirror"] else "+", background_color, font=swatch_font, anchor="mm")
             action, condition = instruction_parts(step)
-            drawer.text((row_left + swatch + 20 * supersample, row_top), f"{index + 1:3d}  {action}", color, font=label_font, anchor="la")
+            frame.step_row((panel_left, row_top), int(row_height * 0.8), instruction_colors[step["mirror"]],
+                           f"{index + 1:3d}  {action}", index == current, visibility=visibility,
+                           symbol="-" if step["mirror"] else "+")
 
         legend_top = list_top + visible_rows * row_height + 30
-        drawer.text((left, legend_top * supersample), "Pieces, colored by how many numbers are stacked in them", text_color, font=row_font, anchor="la")
+        frame.text((panel_left, legend_top), "Pieces, colored by how many numbers are stacked in them", row_height * 0.3)
         return legend_top + 32
 
-    def save_scene(scene):
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        canvas = Image.new("RGB", (canvas_size, canvas_size), background_color)
-        drawer = ImageDraw.Draw(canvas)
+    def render(scene):
+        canvas, drawer = draw.make_new_frame(canvas_size, canvas_size, background_color)
         camera = scene["camera"]
         draw_axis(drawer, camera, 1)
 
@@ -355,7 +322,8 @@ def draw_warehouse(steps, final_acc, answer, draw):
             pixel_x = screen_x(value_log, camera) * supersample
             color = draw.blend(background_color, mirror_color if kind == "mirror" else cut_color, strength)
             label_top = stack_top - (70 if kind == "mirror" else 40)
-            dashed_line(drawer, pixel_x, label_top * supersample, axis_y * supersample, color, supersample * 2)
+            draw.line(drawer, (pixel_x, label_top * supersample), (pixel_x, axis_y * supersample), color,
+                      supersample * 2, dash=movie.scale(7.2, 4.8))
             label_width = marker_font.getlength(kind)
             label_x = min(max(pixel_x, label_width / 2 + 10 * supersample), canvas_size - label_width / 2 - 10 * supersample)
             drawer.text((label_x, (label_top - 6) * supersample), kind, color, font=marker_font, anchor="md")
@@ -371,7 +339,7 @@ def draw_warehouse(steps, final_acc, answer, draw):
         if scene["dot"] is not None:
             dot_x, dot_y, dot_color = scene["dot"]
             radius = dot_radius * supersample
-            drawer.ellipse((dot_x * supersample - radius, dot_y * supersample - radius, dot_x * supersample + radius, dot_y * supersample + radius), dot_color, background_color, supersample)
+            draw.circle(drawer, movie.scale(dot_x, dot_y), radius, dot_color, background_color, supersample)
 
         for text_x, text_y, text, color in scene["labels"]:
             drawer.text((text_x * supersample, text_y * supersample), text, color, font=marker_font, anchor="rm")
@@ -380,24 +348,22 @@ def draw_warehouse(steps, final_acc, answer, draw):
             text, strength = scene["caption"]
             drawer.text((plot_left * supersample, 20 * supersample), text, draw.blend(background_color, text_color, strength), font=caption_font, anchor="la")
 
-        frame.paste(canvas, (view_left * supersample, view_top * supersample))
-        legend_top = draw_panel(frame_drawer, scene["part"], scene["scroll"], scene["current"], scene["part"] == 1)
-        frame.paste(legend_bar, (panel_left * supersample, legend_top * supersample))
+        frame = movie.frame(canvas=canvas)
+        legend_top = draw_panel(frame, scene["part"], scene["scroll"], scene["current"])
+        frame.paste(legend_bar, (panel_left, legend_top))
         legend_labels = [(0, "1"), (5, "10^5"), (10, "10^10"), (math.floor(top_exponent), f"10^{math.floor(top_exponent)}")]
         for exponent, text in legend_labels:
-            pixel_x = (panel_left + legend_width * exponent / top_exponent) * supersample
+            x = panel_left + legend_width * exponent / top_exponent
             anchor = "la" if exponent == 0 else "ra" if exponent == legend_labels[-1][0] else "ma"
-            frame_drawer.text((pixel_x, (legend_top + legend_height + 6) * supersample), text, dim_color, font=row_font, anchor=anchor)
+            frame.text((x, legend_top + legend_height + 6), text, row_height * 0.3, dim_color, anchor)
 
-        baseline = (frame_height - view_top) * supersample
-        small_baseline = baseline - big_font.size - 90 * supersample
-        pieces_text, line_text = scene["pieces"], scene["line"]
-        draw_counter(frame_drawer, panel_left * supersample, small_baseline, "Pieces", pieces_text, small_digits, small_font, text_color)
-        draw_counter(frame_drawer, (panel_left + (frame_width - panel_left - view_left) * 0.5) * supersample, small_baseline, "Line", line_text, small_digits, small_font, text_color)
+        baseline = frame_height - view_top
+        small_baseline = baseline - big_font.size / supersample - 90
+        frame.counter((panel_left, small_baseline), "Pieces", scene["pieces"], small_digits, font=small_font, gap=16)
+        frame.counter((panel_left + movie.panel_width * 0.5, small_baseline), "Line", scene["line"], small_digits, font=small_font, gap=16)
         big_label, big_text, big_color = scene["big"]
-        draw_counter(frame_drawer, panel_left * supersample, baseline, big_label, big_text, big_digits, big_font, big_color)
-
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
+        frame.counter((panel_left, baseline), big_label, big_text, big_digits, font=big_font, color=big_color, gap=16)
+        return frame
 
     plan = []
 
@@ -446,13 +412,11 @@ def draw_warehouse(steps, final_acc, answer, draw):
             big=("Accumulator", str(acc_value), done_color if finished and acc_value == final_acc else text_color),
         )
 
-    for frame_number in range(start_hold_frames):
-        plan.append(prelude_scene(0))
+    plan.extend([prelude_scene(0)] * start_hold_frames)
     prelude_frames = int(len(steps) * prelude_frames_per_line)
     for frame_number in range(1, prelude_frames + 1):
         plan.append(prelude_scene(frame_number / prelude_frames_per_line))
-    for frame_number in range(prelude_hold_frames):
-        plan.append(prelude_scene(len(steps)))
+    plan.extend([prelude_scene(len(steps))] * prelude_hold_frames)
 
     def part_two_scene(camera, strength, caption, **changes):
         return base_scene(
@@ -460,12 +424,10 @@ def draw_warehouse(steps, final_acc, answer, draw):
             caption=caption, **changes,
         )
 
-    for frame_number in range(1, full_view_frames + 1):
-        amount = draw.ease(frame_number / full_view_frames)
-        plan.append(part_two_scene(mix_camera(prelude_camera, full_camera, amount), draw.lerp(0.35, 1, amount), ("Part 2: the whole number line, -10^30 to 10^30", amount)))
-    for frame_number in range(1, zoom_in_frames + 1):
-        amount = draw.ease(frame_number / zoom_in_frames)
-        plan.append(part_two_scene(mix_camera(full_camera, cameras[0], amount), 1, ("Part 2: the whole number line, -10^30 to 10^30", 1)))
+    for amount in draw.tween(full_view_frames, easing=draw.ease):
+        plan.append(part_two_scene(draw.mix(prelude_camera, full_camera, amount), draw.lerp(0.35, 1, amount), ("Part 2: the whole number line, -10^30 to 10^30", amount)))
+    for amount in draw.tween(zoom_in_frames, easing=draw.ease):
+        plan.append(part_two_scene(draw.mix(full_camera, cameras[0], amount), 1, ("Part 2: the whole number line, -10^30 to 10^30", 1)))
 
     def line_scenes(index):
         step = steps[index]
@@ -479,9 +441,9 @@ def draw_warehouse(steps, final_acc, answer, draw):
         threshold_log = to_log(step["condition"][1]) if conditional else None
         for frame_number in range(1, total_frames + 1):
             time = frame_number / total_frames
-            camera = mix_camera(cameras[index], cameras[index + 1], draw.ease(time))
+            camera = draw.mix(cameras[index], cameras[index + 1], draw.ease(time))
             progress = draw.ease(draw.fade(time, cut_share, 1))
-            highlight = draw.fade(time, 0, max(cut_share, 0.2)) * (1 - draw.fade(time, 0.85, 1))
+            highlight = draw.fade_in_out(time, (0, max(cut_share, 0.2)), (0.85, 1))
             still, moving, arcs = [], [], []
             height = strip_height(draw.lerp(pitches[index], pitches[index + 1], progress))
             for parent, source, count, dest, moved in step["moves"]:
@@ -567,8 +529,7 @@ def draw_warehouse(steps, final_acc, answer, draw):
         )
 
     idle = [0] * len(tower_pieces)
-    for frame_number in range(finale_pause_frames):
-        plan.append(finale_scene(0, idle, "Every piece that holds 2026 ..."))
+    plan.extend([finale_scene(0, idle, "Every piece that holds 2026 ...")] * finale_pause_frames)
     for frame_number in range(1, highlight_frames + 1):
         plan.append(finale_scene(frame_number / highlight_frames, idle, "Every piece that holds 2026 ..."))
     starts, durations = [], []
@@ -579,13 +540,9 @@ def draw_warehouse(steps, final_acc, answer, draw):
     for frame_number in range(1, tower_frames + 1):
         progress = [draw.fade(frame_number, start, start + duration) for start, duration in zip(starts, durations)]
         plan.append(finale_scene(1, progress, "... piles up into a tower at 2026"))
-    for frame_number in range(end_hold_frames):
-        plan.append(finale_scene(1, [1] * len(tower_pieces), "... piles up into a tower at 2026"))
+    plan.extend([finale_scene(1, [1] * len(tower_pieces), "... piles up into a tower at 2026")] * end_hold_frames)
 
-    for frame_number, scene in enumerate(plan):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
-        save_scene(scene)
+    movie.play(plan, render)
 
 def test(log):
     values = log.decode_values("""

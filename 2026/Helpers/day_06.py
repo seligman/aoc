@@ -105,17 +105,15 @@ def calc(log, values, mode, anchors=((47, 30), (29, 59), (56, 35)), wanted_id='2
         draw_airfield(connects, placed, center, tried if mode == 2 else [], anchors, wanted_id, ret, draw)
     return ret
 
-def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, draw):
+def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, movie):
+    import animate as draw
     from PIL import Image, ImageDraw
-    import colorsys
     import math
     import random
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height = 1100, 62
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height = movie.panel_left, 62
     start_hold_frames, seek_frames, end_hold_frames = 60, 50, 150
     edge_frames, fill_frames, flight_frames, landing_frames = 240, 840, 18, 15
     flash_frames, flash_hold_frames, zoom_frames = 75, 30, 60
@@ -124,23 +122,20 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
     light_radius, loose_radius, wire_width, ring_radius = 0.2, 0.13, 0.08, 1.1
     thumb_size, thumb_gap, thumb_columns, thumb_slots = 124, 16, 4, 8
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     loose_color = (120, 120, 150)
     loose_wire_color = (38, 38, 52)
     taut_wire_color = (110, 110, 135)
-    active_color = (255, 110, 60)
+    active_color = draw.ACTIVE
     highlight_color = (255, 255, 255)
     target_color = (192, 192, 255)
-    done_color = (90, 230, 110)
+    done_color = draw.DONE
     miss_color = (230, 80, 70)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     box_color = (14, 14, 18)
 
-    def hsv_color(hue):
-        return tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue, 0.55, 0.7))
-
-    stage_colors = {"edge": hsv_color(0.58), "fill": hsv_color(0.13)}
+    stage_colors = {"edge": draw.hue(0.58), "fill": draw.hue(0.13)}
     stage_wire_colors = {stage: draw.blend(color, background_color, 0.5) for stage, color in stage_colors.items()}
 
     lights = [light for light, x_pos, y_pos, stage in placed]
@@ -186,8 +181,7 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         if progress <= 0:
             return loose_x, loose_y
         travel = draw.ease(progress)
-        home_x, home_y = homes[light]
-        return loose_x + (home_x - loose_x) * travel, loose_y + (home_y - loose_y) * travel
+        return draw.mix((loose_x, loose_y), homes[light], travel)
 
     def matrix_multiply(first, second):
         return ((first[0][0] * second[0][0] + first[0][1] * second[1][0], first[0][0] * second[0][1] + first[0][1] * second[1][1]),
@@ -279,23 +273,13 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         part_two_view = part_one_view
         final_view = part_one_view
 
-    plan = []
-    state = {
+    initial = {
         "stage": 1, "clock": 0, "seek": 0, "glow": 0, "found": False, "zoom": 0, "orientation": 0, "turn": 0,
         "try": -1, "ghost": 0, "verdict": 0, "ghost_alpha": 0, "checked": 0, "shift": 0, "marker": 0,
     }
 
-    def hold(frames, **changes):
-        state.update(changes)
-        for frame in range(frames):
-            plan.append(dict(state))
-
-    def sweep(frames, key, start, end, **changes):
-        state.update(changes)
-        for frame in range(1, frames + 1):
-            state[key] = start + (end - start) * frame / frames
-            plan.append(dict(state))
-
+    timeline = draw.Timeline(**initial)
+    hold, sweep = timeline.hold, timeline.sweep
     hold(start_hold_frames)
     sweep(seek_frames, "seek", 0, 1)
     sweep(int(math.ceil(part_one_end)), "clock", 0, math.ceil(part_one_end), seek=0)
@@ -306,10 +290,10 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         for index in range(len(tried)):
             if index > 0:
                 sweep(turn_frames, "turn", 0, 1)
-                state.update(orientation=index, turn=0)
+                timeline.state.update(orientation=index, turn=0)
             sweep(check_frames, "ghost", 0, 1, **{"try": index, "verdict": 0, "ghost_alpha": 1})
             sweep(verdict_frames, "verdict", 0, 1)
-            state.update(checked=index + 1)
+            timeline.state.update(checked=index + 1)
             if index != fit_index:
                 hold(miss_hold_frames)
                 sweep(fade_frames, "ghost_alpha", 1, 0)
@@ -320,14 +304,10 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
 
     canvas_size = view_size * supersample
     counter_font = draw.segment_font(86 * supersample)
-    title_font = helpers["get_font"](44 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](24 * supersample / 1.5)
-    row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
-    tag_font = helpers["get_font"](18 * supersample / 1.5)
-    thumb_tag_font = helpers["get_font"](12 * supersample / 1.5)
-    caption_font = helpers["get_font"](15 * supersample / 1.5)
-    marker_font = helpers["get_font"](24 * supersample / 1.5)
+    tag_font = movie.font(18)
+    thumb_tag_font = movie.font(12)
+    caption_font = movie.font(15)
+    marker_font = movie.font(24)
 
     def view_scale(view):
         return canvas_size / view[2]
@@ -335,19 +315,6 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
     def to_pixels(view, x_pos, y_pos):
         scale = view_scale(view)
         return (x_pos - view[0]) * scale + canvas_size / 2, (y_pos - view[1]) * scale + canvas_size / 2
-
-    def dot(drawer, center, radius, color):
-        center_x, center_y = center
-        drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), color)
-
-    def ring(drawer, center, radius, color, width, dashes=0):
-        center_x, center_y = center
-        box = (center_x - radius, center_y - radius, center_x + radius, center_y + radius)
-        if dashes == 0:
-            drawer.ellipse(box, outline=color, width=width)
-        else:
-            for dash in range(dashes):
-                drawer.arc(box, dash * 360 / dashes, (dash + 0.6) * 360 / dashes, color, width)
 
     part_one_scale = view_scale(part_one_view)
     pixel_wire = max(1, round(wire_width * part_one_scale))
@@ -364,19 +331,15 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             if other in committed:
                 stage = "fill" if "fill" in (stages[light], stages[other]) else "edge"
                 settled_drawer.line([home, to_pixels(part_one_view, *homes[other])], stage_wire_colors[stage], pixel_wire)
-                dot(settled_drawer, to_pixels(part_one_view, *homes[other]), pixel_light, stage_colors[stages[other]])
-        dot(settled_drawer, home, pixel_light, stage_colors[stages[light]])
+                draw.circle(settled_drawer, to_pixels(part_one_view, *homes[other]), pixel_light, stage_colors[stages[other]])
+        draw.circle(settled_drawer, home, pixel_light, stage_colors[stages[light]])
         committed.add(light)
 
     def landed_count(clock):
         return sum(1 for light in lights if launches[light] + flight_frames <= clock)
 
-    def render_part_one(state):
+    def render_part_one(state, canvas, committed):
         clock = state["clock"]
-        for light in lights:
-            if light not in committed and launches[light] + flight_frames + landing_frames <= clock:
-                commit(light)
-        canvas = settled.copy()
         drawer = ImageDraw.Draw(canvas)
         box = tangle_box(clock)
         positions = {light: to_pixels(part_one_view, *light_position(light, clock, box)) for light in lights if light not in committed}
@@ -395,38 +358,38 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
                 drawer.line([start, end], color, width)
         for light, position in positions.items():
             if light not in launched:
-                dot(drawer, position, pixel_loose, loose_color)
+                draw.circle(drawer, position, pixel_loose, loose_color)
         for light, position in positions.items():
             if light in launched:
                 landing = draw.fade(clock, launches[light] + flight_frames, launches[light] + flight_frames + landing_frames)
                 if landing <= 0:
-                    dot(drawer, position, pixel_light * 1.25, active_color)
+                    draw.circle(drawer, position, pixel_light * 1.25, active_color)
                 else:
-                    dot(drawer, position, pixel_light * (1 + 0.5 * (1 - landing)), draw.blend(highlight_color, stage_colors[stages[light]], landing))
+                    draw.circle(drawer, position, pixel_light * (1 + 0.5 * (1 - landing)), draw.blend(highlight_color, stage_colors[stages[light]], landing))
         if state["seek"] > 0:
             corner = positions.get(lights[0], to_pixels(part_one_view, *homes[lights[0]]))
             pulse = state["seek"]
-            ring(drawer, corner, pixel_light * (2 + 6 * (1 - pulse)), draw.blend(background_color, active_color, min(1, pulse * 3)), supersample * 2)
-            dot(drawer, corner, pixel_light * 1.25, active_color)
+            draw.ring(drawer, corner, pixel_light * (2 + 6 * (1 - pulse)), draw.blend(background_color, active_color, min(1, pulse * 3)), supersample * 2)
+            draw.circle(drawer, corner, pixel_light * 1.25, active_color)
         return canvas
 
     def overlay_center(drawer, view, matrix, shift, state):
         center_spot = to_pixels(view, *locate(center, matrix, shift))
         scale = view_scale(view)
         if state["found"]:
-            dot(drawer, center_spot, light_radius * scale * 1.3, done_color)
-            ring(drawer, center_spot, light_radius * scale * 3, done_color, supersample * 2)
+            draw.circle(drawer, center_spot, light_radius * scale * 1.3, done_color)
+            draw.ring(drawer, center_spot, light_radius * scale * 3, done_color, supersample * 2)
         elif state["glow"] > 0:
             glow = state["glow"]
             pulse = abs(math.sin(glow * math.pi * 3))
-            dot(drawer, center_spot, light_radius * scale * (1.3 + pulse), draw.blend(highlight_color, done_color, glow))
-            ring(drawer, center_spot, light_radius * scale * (3 + 10 * (1 - glow)), draw.blend(background_color, done_color, min(1, glow * 2)), supersample * 2)
+            draw.circle(drawer, center_spot, light_radius * scale * (1.3 + pulse), draw.blend(highlight_color, done_color, glow))
+            draw.ring(drawer, center_spot, light_radius * scale * (3 + 10 * (1 - glow)), draw.blend(background_color, done_color, min(1, glow * 2)), supersample * 2)
 
     def render_part_two(state):
         zoom = draw.ease(state["zoom"])
-        view = tuple(start + (end - start) * zoom for start, end in zip(part_one_view, part_two_view))
+        view = draw.mix(part_one_view, part_two_view, zoom)
         settle = draw.ease(state["shift"])
-        view = tuple(start + (end - start) * settle for start, end in zip(view, final_view))
+        view = draw.mix(view, final_view, settle)
         matrix, shift = placement(state)
         inverse = matrix_inverse(matrix)
         scale, source_scale = view_scale(view), part_one_scale
@@ -449,12 +412,11 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
                 color = done_color
             elif hits[anchor_index] and state["try"] >= 0:
                 color = draw.blend(target_color, done_color, verdict * state["ghost_alpha"])
-            ring(drawer, to_pixels(view, *spot), ring_radius * scale, draw.blend(background_color, color, zoom), supersample * 3, dashes=10)
+            draw.ring(drawer, to_pixels(view, *spot), ring_radius * scale, draw.blend(background_color, color, zoom), supersample * 3, dashes=10)
         overlay_center(drawer, view, matrix, shift, state)
         alpha = state["ghost_alpha"] * (1 - draw.ease(state["shift"]))
         if state["try"] >= 0 and alpha > 0:
-            overlay = Image.new("RGBA", (canvas_size, canvas_size), (0, 0, 0, 0))
-            overlay_drawer = ImageDraw.Draw(overlay)
+            overlay, overlay_drawer = draw.overlay(canvas_size)
             opacity = round(255 * alpha)
             slide = draw.ease(state["ghost"])
             offset = tried[state["try"]][1][0].tuple
@@ -463,24 +425,24 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
             overlay_drawer.line(spots + [spots[0]], highlight_color + (round(opacity * 0.6),), supersample)
             for anchor_index, (anchor_id, spot) in enumerate(zip(ANCHOR_IDS, spots)):
                 color = draw.blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict) + (opacity,)
-                dot(overlay_drawer, spot, light_radius * scale * 1.6, color)
+                draw.circle(overlay_drawer, spot, light_radius * scale * 1.6, color)
                 overlay_drawer.text((spot[0] + ring_radius * scale, spot[1] - ring_radius * scale), anchor_id, color, font=tag_font, anchor="ld")
-            canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
+            canvas = draw.composite(canvas, overlay)
             drawer = ImageDraw.Draw(canvas)
         for anchor_id in ANCHOR_IDS:
             spot = to_pixels(view, *locate(anchor_id, matrix, shift))
             color = draw.blend(highlight_color, done_color, draw.ease(state["shift"]))
-            dot(drawer, spot, light_radius * scale * 1.4, draw.blend(stage_colors[stages[anchor_id]], color, zoom))
+            draw.circle(drawer, spot, light_radius * scale * 1.4, draw.blend(stage_colors[stages[anchor_id]], color, zoom))
             drawer.text((spot[0] + ring_radius * scale, spot[1] - ring_radius * scale), anchor_id, draw.blend(background_color, color, zoom), font=tag_font, anchor="ld")
         if state["marker"] > 0:
             marker = state["marker"]
             spot = to_pixels(view, *locate(wanted_id, matrix, shift))
-            ring(drawer, spot, light_radius * scale * (3 + 12 * (1 - draw.ease(marker))), draw.blend(background_color, active_color, min(1, marker * 2)), supersample * 3)
-            dot(drawer, spot, light_radius * scale * 1.6, active_color)
+            draw.ring(drawer, spot, light_radius * scale * (3 + 12 * (1 - draw.ease(marker))), draw.blend(background_color, active_color, min(1, marker * 2)), supersample * 3)
+            draw.circle(drawer, spot, light_radius * scale * 1.6, active_color)
             label = f"{wanted_id} at {answer}"
-            label_box = drawer.textbbox((spot[0] + light_radius * scale * 4, spot[1] - light_radius * scale * 4), label, font=marker_font, anchor="ld")
-            drawer.rectangle((label_box[0] - 6 * supersample, label_box[1] - 4 * supersample, label_box[2] + 6 * supersample, label_box[3] + 4 * supersample), background_color, draw.blend(background_color, active_color, marker), supersample)
-            drawer.text((spot[0] + light_radius * scale * 4, spot[1] - light_radius * scale * 4), label, draw.blend(background_color, active_color, marker), font=marker_font, anchor="ld")
+            offset = light_radius * scale * 4
+            draw.draw_tag(drawer, (spot[0] + offset, spot[1] - offset), label, marker_font,
+                          draw.blend(background_color, active_color, marker), background_color, movie.scale(6, 4), supersample)
         return canvas
 
     rows = [
@@ -496,9 +458,6 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         if state["glow"] > 0:
             return 2
         return 1 if state["clock"] >= fill_start else 0
-
-    def draw_counter(drawer, pixel_x, baseline, label, text, digits, finished):
-        draw.draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, 16 * supersample, text, digits, counter_font, done_color if finished else text_color)
 
     def draw_thumbnail(drawer, slot, state):
         column, row = slot % thumb_columns, slot // thumb_columns
@@ -528,64 +487,61 @@ def draw_airfield(connects, placed, center, tried, anchors, wanted_id, answer, d
         verdict = 1 if slot < state["checked"] else (state["verdict"] if current else 0)
         hits = anchor_hits(slot)
         for anchor_index, spot in enumerate(anchor_spots):
-            ring(drawer, thumb_pixels(spot), 7 * supersample, done_color if hits[anchor_index] and verdict >= 1 else target_color, supersample, dashes=8)
+            draw.ring(drawer, thumb_pixels(spot), 7 * supersample, done_color if hits[anchor_index] and verdict >= 1 else target_color, supersample, dashes=8)
         if verdict > 0:
             for anchor_index, (anchor_id, spot) in enumerate(zip(ANCHOR_IDS, ghost_spots(slot))):
                 color = draw.blend(highlight_color, done_color if hits[anchor_index] else miss_color, verdict)
                 pixel = thumb_pixels(spot)
-                dot(drawer, pixel, 7 * supersample, color)
+                draw.circle(drawer, pixel, 7 * supersample, color)
                 drawer.text(pixel, anchor_id, background_color, font=thumb_tag_font, anchor="mm")
 
     thumb_top = 512
-    swatch = row_height * supersample
     found_total = len(lights)
 
-    def save_scene(state):
-        canvas = render_part_one(state) if state["stage"] == 1 else render_part_two(state)
+    def render(state, canvas, landed):
         if state["stage"] == 1:
+            canvas = render_part_one(state, canvas, landed)
             overlay_center(ImageDraw.Draw(canvas), part_one_view, ((1, 0), (0, 1)), (0, 0), state)
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(canvas, (view_left * supersample, view_top * supersample))
+        else:
+            canvas = render_part_two(state)
+        frame = movie.frame(canvas=canvas)
+        frame_drawer = frame.drawer
 
-        frame_drawer.text((panel_left * supersample, view_top * supersample), DAY_DESC, text_color, font=title_font, anchor="la")
-        frame_drawer.text((panel_left * supersample, (view_top + 62) * supersample), "Untangling the runway lights", dim_color, font=subtitle_font, anchor="la")
+        frame.text((panel_left, view_top), DAY_DESC, 44)
+        frame.text((panel_left, view_top + 62), "Untangling the runway lights", 24, dim_color)
         active_row = current_row(state)
         for row, (title, detail, color) in enumerate(rows):
-            row_top = (150 + row * (row_height + 14)) * supersample
-            row_left = (panel_left + 30) * supersample
-            active = row == active_row
-            if active:
-                middle_y = row_top + swatch / 2
-                draw.draw_step_pointer(frame_drawer, panel_left * supersample, middle_y, supersample, text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else draw.blend(color, background_color, 0.6))
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, text_color if active else dim_color, font=label_font, anchor="la")
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), detail, text_color if active else dim_color, font=row_font, anchor="ld")
+            frame.step_row((panel_left, 150 + row * (row_height + 14)), row_height, color,
+                           title, row == active_row, detail=detail)
 
-        frame_drawer.text((panel_left * supersample, (thumb_top - 14) * supersample), "Part 2: Try each way round", text_color if state["stage"] == 2 else dim_color, font=label_font, anchor="ls")
+        frame.text((panel_left, thumb_top - 14), "Part 2: Try each way round", row_height * 0.45,
+                   text_color if state["stage"] == 2 else dim_color, "ls")
         for slot in range(thumb_slots):
             draw_thumbnail(frame_drawer, slot, state)
 
         placed_count = landed_count(state["clock"]) if state["stage"] == 1 else found_total
-        counter_left = panel_left * supersample
-        counter_right = (panel_left + 400) * supersample
-        first_baseline = 912 * supersample
-        draw_counter(frame_drawer, counter_left, first_baseline, "Lights placed", str(placed_count), len(str(found_total)), placed_count == found_total)
-        draw_counter(frame_drawer, counter_right, first_baseline, "center light", str(center) if state["found"] else "", len(str(center)), True)
+        frame.counter((panel_left, 912), "Lights placed", placed_count, len(str(found_total)), font=counter_font,
+                      color=done_color if placed_count == found_total else text_color, gap=16)
+        frame.counter((panel_left + 400, 912), "center light", center if state["found"] else "", len(str(center)),
+                      font=counter_font, color=done_color, gap=16)
         if tried:
-            second_baseline = (frame_height - view_top) * supersample
-            draw_counter(frame_drawer, counter_left, second_baseline, f"Light {wanted_id} at", answer if state["marker"] >= 1 else "", len(answer), True)
-
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
+            frame.counter((panel_left, frame_height - view_top), f"Light {wanted_id} at", answer if state["marker"] >= 1 else "",
+                          len(answer), font=counter_font, color=done_color, gap=16)
+        return frame
 
     previous = None
-    for frame_number, frame_state in enumerate(plan):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
-        if frame_state == previous:
-            helpers["copy_last_frame"](1)
+    for state in timeline.frames:
+        if state == previous:
+            movie.hold(1)
+        elif state["stage"] == 1:
+            for light in lights:
+                if light not in committed and launches[light] + flight_frames + landing_frames <= state["clock"]:
+                    commit(light)
+            movie.submit(render, state, settled.copy(), committed.copy())
         else:
-            save_scene(frame_state)
-        previous = frame_state
+            # The assembled grid stays fixed throughout the camera moves.
+            movie.submit(render, state, None, None)
+        previous = state
 
 def test(log):
     values = log.decode_values("""

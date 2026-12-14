@@ -60,16 +60,14 @@ def calc(log, values, mode, draw=None):
 
     return password
 
-def draw_word_pass(seed, tape, part_chains, draw):
-    from PIL import Image, ImageDraw
-    import colorsys
+def draw_word_pass(seed, tape, part_chains, movie):
+    import animate as draw
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, panel_right, row_height = 1100, 1880, 62
+    scaled = movie.scale
+    frame_height, supersample = movie.height, movie.supersample
+    view_left, view_top, view_size = movie.view
+    panel_left, panel_right, row_height = movie.panel_left, movie.width - 40, 62
     tape_columns = 40
     cell_size = view_size // tape_columns
     start_hold_frames, end_hold_frames = 60, 150
@@ -82,23 +80,20 @@ def draw_word_pass(seed, tape, part_chains, draw):
     ruler_left, ruler_right, ruler_decades = 90, 990, 14
     lane_top, lane_pitch = 85, 56
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     cell_color = (22, 22, 22)
     letter_color = (150, 150, 150)
     seed_cell_color = (25, 62, 36)
     seed_band_color = (14, 40, 22)
-    done_color = (90, 230, 110)
-    active_color = (255, 110, 60)
+    done_color = draw.DONE
+    active_color = draw.ACTIVE
     target_color = (192, 192, 255)
     trail_color = (255, 255, 255)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     grid_color = (32, 32, 32)
     box_color = (30, 30, 30)
-    read_color = tuple(round(value * 255) for value in colorsys.hsv_to_rgb(0.6, 0.55, 0.7))
-
-    def scaled(value):
-        return value * supersample
+    read_color = draw.hue(0.6)
 
     def letter_of(chain):
         return seed[chain[-1]]
@@ -120,27 +115,19 @@ def draw_word_pass(seed, tape, part_chains, draw):
     part_two_lane_ends = [lane * lane_stagger_frames + (len(chain) - 1) * jump_frames for lane, chain in enumerate(part_chains[1])]
     part_two_frames = max(part_two_lane_ends) + drop_frames + 1
     total_jumps = sum(len(chain) - 1 for chain in part_chains[1])
-    total_frames = (start_hold_frames + sum(step_frames(step) for step in step_blocks) + lift_glow_frames + lift_fly_frames
-        + lift_hold_frames + switch_frames + part_two_frames + end_hold_frames)
-
-    def font_for(pixels):
-        return helpers["get_font"](scaled(pixels) / 1.5)
-
-    title_font = font_for(52)
-    subtitle_font = font_for(26)
-    label_font = font_for(row_height * 0.45)
-    row_font = font_for(row_height * 0.3)
-    tape_font = font_for(cell_size * 0.7)
-    lane_font = font_for(32)
-    tick_font = font_for(18)
+    label_font = movie.font(row_height * 0.45)
+    row_font = movie.font(row_height * 0.3)
+    tape_font = movie.font(cell_size * 0.7)
+    lane_font = movie.font(32)
+    tick_font = movie.font(18)
 
     panel_width = panel_right - panel_left
-    big_counter = draw.segment_font(draw.segment_font_size(scaled(panel_width), 7))
-    long_counter = draw.segment_font(draw.segment_font_size(scaled(panel_width), len(str(part_two_start))))
+    big_counter = movie.digit_font(panel_width, 7)
+    long_counter = movie.digit_font(panel_width, len(str(part_two_start)))
 
     box_pitch = panel_width / pass_len
     box_size = box_pitch - 5
-    box_font = font_for(box_size * 0.6)
+    box_font = movie.font(box_size * 0.6)
     password_tops = [480, 590]
 
     def cell_corner(position):
@@ -172,33 +159,17 @@ def draw_word_pass(seed, tape, part_chains, draw):
     def box_center(part, index):
         return scaled(panel_left + index * box_pitch + box_size / 2), scaled(password_tops[part] + box_size / 2)
 
-    def bezier(start, end, bend, amount):
-        (start_x, start_y), (end_x, end_y) = start, end
-        control_x = (start_x + end_x) / 2 + (end_y - start_y) * bend
-        control_y = (start_y + end_y) / 2 - (end_x - start_x) * bend
-        inverse = 1 - amount
-        return (inverse * inverse * start_x + 2 * inverse * amount * control_x + amount * amount * end_x,
-            inverse * inverse * start_y + 2 * inverse * amount * control_y + amount * amount * end_y)
-
     def draw_digits(drawer, label, value, digits, counter, baseline, finished, pixel_x=scaled(panel_left)):
         draw.draw_labeled_counter(drawer, pixel_x, baseline, label, label_font, scaled(20), value, digits, counter, done_color if finished else text_color)
 
-    def draw_title(drawer, subtitle):
-        drawer.text((scaled(panel_left), scaled(view_top)), DAY_DESC, text_color, font=title_font, anchor="la")
-        drawer.text((scaled(panel_left), scaled(view_top + 80)), subtitle, dim_color, font=subtitle_font, anchor="la")
+    def draw_title(frame, subtitle):
+        frame.text((panel_left, view_top), DAY_DESC, 52)
+        frame.text((panel_left, view_top + 80), subtitle, 26, dim_color)
 
-    def draw_rows(drawer, rows, top):
-        swatch = scaled(row_height)
-        row_left = scaled(panel_left + 30)
+    def draw_rows(frame, rows, top):
         for row, (color, title, detail, active) in enumerate(rows):
-            row_top = scaled(top + row * (row_height + 16))
-            if active:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(drawer, scaled(panel_left), middle, supersample, text_color)
-            drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), color if active else draw.blend(color, background_color, 0.4))
-            ink = text_color if active else dim_color
-            drawer.text((row_left + swatch + scaled(20), row_top), title, ink, font=label_font, anchor="la")
-            drawer.text((row_left + swatch + scaled(20), row_top + swatch), detail, ink, font=row_font, anchor="ld")
+            frame.step_row((panel_left, top + row * (row_height + 16)), row_height,
+                           color, title, active, detail=detail, dim=0.4)
 
     def draw_password(drawer, part, label, letters):
         drawer.text((scaled(panel_left), scaled(password_tops[part] - 12)), label, text_color, font=label_font, anchor="ls")
@@ -216,16 +187,8 @@ def draw_word_pass(seed, tape, part_chains, draw):
     def landed_letters(part, landed):
         return [passwords[part][index] if index in landed else None for index in range(pass_len)]
 
-    frame_count = [0]
-
-    def save(frame):
-        if frame_count[0] % 100 == 0:
-            print(f"Working on frame {frame_count[0]} of {total_frames}...")
-        frame_count[0] += 1
-        helpers["save_frame"](frame.reduce(supersample), None)
-
     def tape_base(step):
-        base, base_drawer = helpers["new_frame"](scaled(frame_width), scaled(frame_height), background_color)
+        base, base_drawer = movie.surface()
         tape_length = seed_length + (step - 1) * step // 2
         for position in range(len(tape)):
             if position < tape_length:
@@ -235,21 +198,22 @@ def draw_word_pass(seed, tape, part_chains, draw):
                 paint_tile(base_drawer, *cell_center(position), scaled(cell_size), background_color, None, None, target_color)
         return base
 
-    def part_one_panel(drawer, step, reading, tape_length, password_letters):
-        draw_title(drawer, "Part 1: Growing the password tape")
-        draw_rows(drawer, [
+    def part_one_panel(frame, step, reading, tape_length, password_letters):
+        draw_title(frame, "Part 1: Growing the password tape")
+        draw_rows(frame, [
             (seed_cell_color, f"Seed: {seed}", "", False),
             (read_color, f"Step {step}: read {step} letters", "", reading is True),
             (active_color, "Reversed onto the end", "", reading is False),
         ], 180)
+        drawer = frame.drawer
         draw_password(drawer, 0, part_one_label, password_letters)
         baseline = scaled(frame_height - view_top)
         draw_digits(drawer, "Step", step, len(str(last_step)), big_counter, baseline, step == last_step)
         draw_digits(drawer, "Tape length", tape_length, len(str(len(tape))), big_counter, baseline, tape_length == len(tape), scaled(panel_right) - big_counter.getlength("~" * len(str(len(tape)))))
 
     def part_one_frame(step, amount, base):
-        frame = base.copy()
-        drawer = ImageDraw.Draw(frame)
+        frame = movie.frame(base.copy())
+        drawer = frame.drawer
         block = step_blocks[step]
         reading = draw.fade(amount, 0, read_share)
         for position in block:
@@ -266,26 +230,26 @@ def draw_word_pass(seed, tape, part_chains, draw):
             elif flight > 0:
                 flying.append((position, flight))
         for position, flight in flying:
-            center_x, center_y = bezier(cell_center(tape[position][1]), cell_center(position), 0.2, draw.ease(flight))
+            center_x, center_y = draw.bezier(cell_center(tape[position][1]), cell_center(position), 0.2, draw.ease(flight))
             paint_tile(drawer, center_x, center_y, scaled(cell_size) * (1 + 0.4 * math.sin(math.pi * flight)), active_color, tape_letters[position], text_color)
         tape_length = seed_length + (step - 1) * step // 2 + landed
-        part_one_panel(drawer, step, amount < read_share, tape_length, [])
+        part_one_panel(frame, step, amount < read_share, tape_length, [])
         return frame
 
     def part_one_lift_frame(base, glow, flights):
-        frame = base.copy()
-        drawer = ImageDraw.Draw(frame)
+        frame = movie.frame(base.copy())
+        drawer = frame.drawer
         for position in password_positions:
             paint_cell(drawer, position, draw.blend(settled_style(position, last_step + 1)[0], target_color, glow), draw.blend(letter_color, background_color, glow), target_color)
         landed = set()
         for index, flight in enumerate(flights):
             if flight >= 1:
                 landed.add(index)
-        part_one_panel(drawer, last_step, None, len(tape), landed_letters(0, landed))
+        part_one_panel(frame, last_step, None, len(tape), landed_letters(0, landed))
         for index, flight in enumerate(flights):
             if 0 < flight < 1:
-                center_x, center_y = bezier(cell_center(password_positions[index]), box_center(0, index), -0.15, draw.ease(flight))
-                size = scaled(cell_size) + (scaled(box_size) - scaled(cell_size)) * draw.ease(flight)
+                center_x, center_y = draw.bezier(cell_center(password_positions[index]), box_center(0, index), -0.15, draw.ease(flight))
+                size = draw.lerp(scaled(cell_size), scaled(box_size), draw.ease(flight))
                 paint_tile(drawer, center_x, center_y, size, target_color, passwords[0][index], background_color)
         return frame
 
@@ -304,7 +268,7 @@ def draw_word_pass(seed, tape, part_chains, draw):
         pieces = max(2, int(40 * amount))
         return [arc_point(start, end, lane, amount * piece / pieces) for piece in range(pieces + 1)]
 
-    ruler, ruler_drawer = helpers["new_frame"](scaled(frame_width), scaled(frame_height), background_color)
+    ruler, ruler_drawer = movie.surface()
     ruler_drawer.rectangle((scaled(view_left), scaled(view_top), (ruler_x(seed_length - 1) + ruler_x(seed_length)) / 2, scaled(view_top + view_size)), seed_band_color)
     for decade in range(ruler_decades + 1):
         decade_x = ruler_x(10 ** decade - 1)
@@ -316,8 +280,8 @@ def draw_word_pass(seed, tape, part_chains, draw):
         ruler_drawer.line((ruler_x(0), lane_y(lane), ruler_x(part_two_start), lane_y(lane)), (14, 14, 14), supersample)
 
     def part_two_frame(time):
-        frame = ruler.copy()
-        drawer = ImageDraw.Draw(frame)
+        frame = movie.frame(ruler.copy())
+        drawer = frame.drawer
         jumps_done, landed, drops, dots = 0, set(), [], []
         for lane, chain in enumerate(part_chains[1]):
             lane_time = time - lane * lane_stagger_frames
@@ -343,56 +307,45 @@ def draw_word_pass(seed, tape, part_chains, draw):
                     drops.append((lane, location, drop))
         for dot_x, dot_y, color in dots:
             radius = scaled(5) if color != trail_color else scaled(3.5)
-            drawer.ellipse((dot_x - radius, dot_y - radius, dot_x + radius, dot_y + radius), color, background_color, supersample)
-        draw_title(drawer, "Part 2: Tracing each letter back to the seed")
+            draw.circle(drawer, (dot_x, dot_y), radius, color, background_color, supersample)
+        draw_title(frame, "Part 2: Tracing each letter back to the seed")
         drawer.text((scaled(panel_left), scaled(190)), "Each letter jumps back to where it was copied from,", dim_color, font=row_font, anchor="la")
         drawer.text((scaled(panel_left), scaled(222)), "until it lands in the seed. The ruler is logarithmic.", dim_color, font=row_font, anchor="la")
         draw_password(drawer, 0, part_one_label, passwords[0])
         draw_password(drawer, 1, part_two_label, landed_letters(1, landed))
         baseline = scaled(frame_height - view_top)
         draw_digits(drawer, "Starting letter", part_two_start, len(str(part_two_start)), long_counter, baseline, False)
-        draw_digits(drawer, "Jumps traced", jumps_done, len(str(total_jumps)), big_counter, baseline - long_counter.size - scaled(90)
-, jumps_done == total_jumps)
+        draw_digits(drawer, "Jumps traced", jumps_done, len(str(total_jumps)), big_counter, baseline - long_counter.size - scaled(90), jumps_done == total_jumps)
         for lane, location, drop in drops:
-            center_x, center_y = bezier(location, box_center(1, lane), -0.2, draw.ease(drop))
-            size = scaled(cell_size) + (scaled(box_size) - scaled(cell_size)) * draw.ease(drop)
+            center_x, center_y = draw.bezier(location, box_center(1, lane), -0.2, draw.ease(drop))
+            size = draw.lerp(scaled(cell_size), scaled(box_size), draw.ease(drop))
             paint_tile(drawer, center_x, center_y, size, done_color, letter_of(part_chains[1][lane]), background_color)
         return frame
 
-    base = tape_base(1)
-    save(part_one_frame(1, 0, base))
-    helpers["copy_last_frame"](start_hold_frames - 1)
-    frame_count[0] += start_hold_frames - 1
+    movie.submit(part_one_frame, 1, 0, tape_base(1))
+    movie.hold(start_hold_frames - 1)
     for step in sorted(step_blocks):
         base = tape_base(step)
-        frames = step_frames(step)
-        for frame_index in range(1, frames + 1):
-            save(part_one_frame(step, frame_index / frames, base))
+        for amount in draw.tween(step_frames(step)):
+            movie.submit(part_one_frame, step, amount, base)
 
     base = tape_base(last_step + 1)
-    for frame_index in range(1, lift_glow_frames + 1):
-        save(part_one_lift_frame(base, draw.ease(frame_index / lift_glow_frames), [0] * pass_len))
-    for frame_index in range(1, lift_fly_frames + 1):
-        amount = frame_index / lift_fly_frames
-        save(part_one_lift_frame(base, 1, [draw.fade(amount, index * 0.4 / pass_len, index * 0.4 / pass_len + 0.6) for index in range(pass_len)]))
+    for glow in draw.tween(lift_glow_frames, easing=draw.ease):
+        movie.submit(part_one_lift_frame, base, glow, [0] * pass_len)
+    for amount in draw.tween(lift_fly_frames):
+        flights = [draw.fade(amount, index * 0.4 / pass_len, index * 0.4 / pass_len + 0.6) for index in range(pass_len)]
+        movie.submit(part_one_lift_frame, base, 1, flights)
     part_one_final = part_one_lift_frame(base, 1, [1] * pass_len)
-    save(part_one_final)
-    helpers["copy_last_frame"](lift_hold_frames - 1)
-    frame_count[0] += lift_hold_frames - 1
+    movie.show(part_one_final, lift_hold_frames)
 
     part_two_first = part_two_frame(0)
-    shared, shared_drawer = helpers["new_frame"](scaled(frame_width), scaled(frame_height), background_color)
-    draw_title(shared_drawer, "")
-    draw_password(shared_drawer, 0, part_one_label, passwords[0])
-    for frame_index in range(1, switch_frames + 1):
-        amount = frame_index / switch_frames
-        if amount <= 0.5:
-            save(Image.blend(part_one_final, shared, draw.ease(amount * 2)))
-        else:
-            save(Image.blend(shared, part_two_first, draw.ease(amount * 2 - 1)))
+    shared = movie.frame()
+    draw_title(shared, "")
+    draw_password(shared.drawer, 0, part_one_label, passwords[0])
+    movie.crossfade(part_one_final, part_two_first, switch_frames, via=shared)
     for time in range(1, part_two_frames + 1):
-        save(part_two_frame(time))
-    helpers["copy_last_frame"](end_hold_frames)
+        movie.submit(part_two_frame, time)
+    movie.hold(end_hold_frames)
 
 def test(log):
     values = log.decode_values("""

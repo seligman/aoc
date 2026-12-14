@@ -315,15 +315,14 @@ def calc(log, values, mode, draw=None):
 
     return total
 
-def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw):
+def draw_board(start_board, sweeps, decisions, loop, final_board, answers, movie):
+    import animate as draw
     from PIL import Image, ImageDraw
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height, text_height = 1100, 72, 62
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height, text_height = movie.panel_left, 72, 62
     tile_pixels, sprite_scale, board_margin, full_tile_size = 28, 4, 2, 7
     start_hold_frames, end_hold_frames, pause_frames = 60, 150, 30
     first_sweep_frames, base_sweep_frames, sweep_frames_per_decade = 210, 20, 10
@@ -332,17 +331,17 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
     cool_frames, glow_steps = 24, 12
     bar_top, bar_height, bar_fill = 545, 140, 0.7
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     board_color = (10, 38, 26)
     pad_color = (36, 88, 60)
     chip_color = (20, 22, 26)
     chip_edge_color = (78, 82, 92)
     pin_color = (140, 140, 128)
     glow_color = (255, 255, 255)
-    active_color = (255, 110, 60)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    active_color = draw.ACTIVE
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     future_color = (40, 40, 40)
     lit_tint = (255, 246, 224)
 
@@ -374,7 +373,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
             sprite = Image.new("RGB", (big, big), board_color)
             sprite_drawer = ImageDraw.Draw(sprite)
             ring = big * 0.24
-            sprite_drawer.ellipse((middle - ring, middle - ring, middle + ring, middle + ring), outline=pad_color, width=round(big * 0.07))
+            draw.circle(sprite_drawer, (middle, middle), ring, outline=pad_color, width=round(big * 0.07))
             if shape in TRACE_DIRECTIONS:
                 half_width = big * 0.17
                 for step_x, step_y in TRACE_DIRECTIONS[shape]:
@@ -385,7 +384,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
                         max(middle, end_x) + half_width * (step_x == 0) - 1,
                         max(middle, end_y) + half_width * (step_y == 0) - 1,
                     ), color)
-                sprite_drawer.ellipse((middle - half_width, middle - half_width, middle + half_width, middle + half_width), color)
+                draw.circle(sprite_drawer, (middle, middle), half_width, color)
             sprite_cache[key] = sprite.reduce(sprite_scale)
         return sprite_cache[key]
 
@@ -437,14 +436,13 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         else:
             state.paste(tile_sprite(shape, category_colors["intact"]), tile_corner(tile))
 
-    frame_number = 0
     glowing = {}
     def solder(tile, shape, final_color):
-        glowing[tile] = (frame_number, shape, final_color)
+        glowing[tile] = (movie.count, shape, final_color)
 
     def refresh_glow():
         for tile, (start, shape, final_color) in list(glowing.items()):
-            amount = round(draw.fade(frame_number - start, 0, cool_frames) * glow_steps) / glow_steps
+            amount = round(draw.fade(movie.count - start, 0, cool_frames) * glow_steps) / glow_steps
             state.paste(tile_sprite(shape, draw.blend(glow_color, final_color, amount)), tile_corner(tile))
             if amount >= 1:
                 del glowing[tile]
@@ -452,20 +450,11 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
     full_view = (width / 2, height / 2, view_size / full_tile_size)
     close_view = (close_view_size / 2 - 1, close_view_size / 2 - 1, close_view_size)
 
-    def zoom_view(start, end, amount):
-        (start_x, start_y, start_size), (end_x, end_y, end_size) = start, end
-        fixed_x = start_x + (end_x - start_x) * start_size / (start_size - end_size)
-        fixed_y = start_y + (end_y - start_y) * start_size / (start_size - end_size)
-        size = math.exp(math.log(start_size) + (math.log(end_size) - math.log(start_size)) * draw.ease(amount))
-        return (fixed_x + (start_x - fixed_x) * size / start_size, fixed_y + (start_y - fixed_y) * size / start_size, size)
-
     canvas_size = view_size * supersample
     counter_digits = len(str(answers[1]))
-    counter_font = draw.segment_font(draw.segment_font_size((frame_width - panel_left - view_left) * supersample, counter_digits))
-    title_font = helpers["get_font"](44 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](24 * supersample / 1.5)
-    row_font = helpers["get_font"](text_height * 0.3 * supersample / 1.5)
-    label_font = helpers["get_font"](text_height * 0.45 * supersample / 1.5)
+    counter_font = movie.digit_font(movie.panel_width, counter_digits)
+    row_font = movie.font(text_height * 0.3)
+    label_font = movie.font(text_height * 0.45)
 
     progress = {
         "sweep": None,
@@ -476,7 +465,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         "lit": 0,
     }
 
-    def panel_rows():
+    def panel_rows(progress):
         sweep = progress["sweep"]
         if sweep is None:
             part_one_title = "Part 1: sweeps"
@@ -491,24 +480,16 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
             (loop_swatch_color, "The closed loop", ""),
         ]
 
-    def draw_panel(frame_drawer, stage):
+    def draw_panel(frame, stage, progress):
+        frame_drawer = frame.drawer
         pixel_left = panel_left * supersample
-        frame_drawer.text((pixel_left, view_top * supersample), DAY_DESC, text_color, font=title_font, anchor="la")
-        frame_drawer.text((pixel_left, (view_top + 66) * supersample), "Repairing the soft-serve machine's board", dim_color, font=subtitle_font, anchor="la")
-        for row, (swatch_color, title, detail) in enumerate(panel_rows()):
-            row_top = (view_top + 130 + row * row_height) * supersample
-            swatch = int(row_height * 0.8) * supersample
-            row_left = (panel_left + 30) * supersample
-            current = row == stage
-            if current:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(frame_drawer, pixel_left, middle, supersample, text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), swatch_color if current else draw.blend(swatch_color, background_color, 0.6))
-            color = text_color if current else dim_color
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top), title, color, font=label_font, anchor="la")
-            frame_drawer.text((row_left + swatch + 20 * supersample, row_top + swatch), detail, color, font=row_font, anchor="ld")
+        frame.text((panel_left, view_top), DAY_DESC, 44)
+        frame.text((panel_left, view_top + 66), "Repairing the soft-serve machine's board", 24, dim_color)
+        for row, (color, title, detail) in enumerate(panel_rows(progress)):
+            frame.step_row((panel_left, view_top + 130 + row * row_height), int(row_height * 0.8),
+                           color, title, row == stage, detail=detail, text_height=text_height)
 
-        chart_width = frame_width - view_left - panel_left
+        chart_width = movie.panel_width
         slot = chart_width / len(sweeps)
         frame_drawer.text((pixel_left, (bar_top - 45) * supersample), "Tiles forced per sweep", text_color, font=label_font, anchor="ls")
         largest = math.log10(max(sweep_sizes) + 1)
@@ -529,10 +510,11 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
         frame_drawer.text((pixel_left, (bar_top + bar_height + 30) * supersample), f"Real counts, on a log scale: {max(sweep_sizes):,} down to {sweep_sizes[-1]:,}", dim_color, font=row_font, anchor="ls")
 
         def draw_counter(baseline, label, value, answer):
-            draw.draw_labeled_counter(frame_drawer, pixel_left, baseline, label, label_font, 16 * supersample, value, counter_digits, counter_font, done_color if value == answer else text_color)
+            frame.counter((panel_left, baseline), label, value, counter_digits, font=counter_font,
+                          color=done_color if value == answer else text_color, gap=16)
 
-        lower_baseline = (frame_height - view_top) * supersample
-        upper_baseline = lower_baseline - counter_font.size - 60 * supersample
+        lower_baseline = frame_height - view_top
+        upper_baseline = lower_baseline - counter_font.size / supersample - 60
         draw_counter(upper_baseline, "Part 1 print time (\xb5s)", progress["part one time"], answers[0])
         draw_counter(lower_baseline, "Part 2 print time (\xb5s)", progress["part two time"], answers[1])
 
@@ -552,15 +534,17 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
             overlay_drawer.line(points, draw.blend(active_color, glow_color, min(1, amount * 4)), width=line_width, joint="curve")
         head_x, head_y = to_pixels(*loop_path[min(len(loop_path) - 1, head_index)])
         radius = max(6 * supersample, scale * 0.6)
-        overlay_drawer.ellipse((head_x - radius, head_y - radius, head_x + radius, head_y + radius), active_color, background_color, supersample)
+        draw.circle(overlay_drawer, (head_x, head_y), radius, active_color, background_color, supersample)
 
     def save_scene(view, stage, scan_tile=None, pulse_head=None):
-        nonlocal frame_number
         refresh_glow()
         center_x, center_y, size = view
         left, top = center_x - size / 2, center_y - size / 2
         box = tuple((value + board_margin) * tile_pixels for value in (left, top, left + size, top + size))
         board_view = state.resize((canvas_size, canvas_size), Image.Resampling.BOX, box=box)
+        movie.submit(render, board_view, left, top, size, stage, scan_tile, pulse_head, progress.copy())
+
+    def render(board_view, left, top, size, stage, scan_tile, pulse_head, progress):
         overlay_drawer = ImageDraw.Draw(board_view)
         scale = canvas_size / size
 
@@ -572,20 +556,16 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
             line_width = max(2, round(scale * 0.1))
             overlay_drawer.line((scan_x, (-0.5 - top) * scale, scan_x, (height - 0.5 - top) * scale), draw.blend(active_color, board_color, 0.5), line_width)
             half = scale / 2
-            overlay_drawer.rectangle((scan_x - half, scan_y - half, scan_x + half, scan_y + half), outline=active_color, width=max(2, round(scale * 0.12)))
+            overlay_drawer.rectangle(draw.centered_box((scan_x, scan_y), half), outline=active_color, width=max(2, round(scale * 0.12)))
         if pulse_head is not None:
             draw_pulse(overlay_drawer, to_pixels, scale, pulse_head)
 
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(board_view, (view_left * supersample, view_top * supersample))
-        draw_panel(frame_drawer, stage)
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
-        frame_number += 1
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number}...")
+        frame = movie.frame(canvas=board_view)
+        draw_panel(frame, stage, progress)
+        return frame
 
-    for frame in range(start_hold_frames):
-        save_scene(close_view, 0)
+    save_scene(close_view, 0)
+    movie.hold(start_hold_frames - 1)
 
     for sweep_index, (possible, solved) in enumerate(sweeps):
         progress["sweep"] = sweep_index
@@ -604,7 +584,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
                 progress["part one time"] += print_time(solved[tile], *tile)
                 revealed += 1
             if sweep_index == 0:
-                view = zoom_view(close_view, full_view, draw.fade(frame, zoom_start_frame, zoom_start_frame + zoom_frames))
+                view = draw.zoom_view(close_view, full_view, draw.fade(frame, zoom_start_frame, zoom_start_frame + zoom_frames))
             else:
                 view = full_view
             save_scene(view, 1, scan_tile=possible[min(len(possible) - 1, int(head_index))])
@@ -640,7 +620,7 @@ def draw_board(start_board, sweeps, decisions, loop, final_board, answers, draw)
 
     for frame in range(cool_frames + 1):
         save_scene(full_view, 3)
-    helpers["copy_last_frame"](end_hold_frames - cool_frames - 1)
+    movie.hold(end_hold_frames - cool_frames - 1)
 
 def test(log):
     values = log.decode_values("""

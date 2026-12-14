@@ -82,16 +82,15 @@ def calc(log, values, mode, draw=None):
         draw_factory(buttons, prelude, prelude_answer, found, ret, draw)
     return ret
 
-def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
+def draw_factory(buttons, prelude, prelude_answer, found, answer, movie):
+    import animate as draw
     from PIL import Image, ImageDraw
-    import colorsys
     import math
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, panel_right = 1100, 1880
+    scaled = movie.scale
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, panel_right = movie.panel_left, movie.width - 40
     grid_count, cell_gap = 100, 1
     start_hold_frames, end_hold_frames, prelude_hold_frames = 60, 150, 50
     wave_base_frames, wave_scale_frames, reveal_share = 60, 1.5, 0.7
@@ -99,14 +98,14 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
     settle_frames, hole_frames, hole_sweep_frames, hole_dim = 30, 180, 60, 0.6
     bar_top, bar_row_height, bar_max_width = 450, 26, 520
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     dark_cell_color = (22, 22, 22)
     flash_color = (255, 255, 255)
-    active_color = (255, 110, 60)
+    active_color = draw.ACTIVE
     hole_color = (192, 192, 255)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     button_color = (40, 40, 40)
     display_edge_color = (70, 70, 70)
 
@@ -131,42 +130,29 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
     waves = {**prelude_waves, **later_waves}
     reached = {number for wave in waves.values() for number, button, parent in wave}
     holes = sorted(set(range(grid_count * grid_count)) - reached)
-    wave_colors = {depth: tuple(round(value * 255) for value in colorsys.hsv_to_rgb((0.55 + 0.6 * depth / last_wave) % 1, 0.55, 0.7)) for depth in range(last_wave + 1)}
+    wave_colors = {depth: draw.hue((0.55 + 0.6 * depth / last_wave) % 1) for depth in range(last_wave + 1)}
     biggest_wave = max(len(wave) for wave in waves.values())
 
     events = []
-    plan = []
-
-    def add_frames(frames, **state):
-        plan.extend(dict(state) for frame in range(frames))
+    timeline = draw.Timeline(holes=None)
+    add_frames = timeline.add
 
     events.append(waves[0][0] + (0, 0))
-    add_frames(start_hold_frames, wave=0, part=1, holes=None)
+    add_frames(start_hold_frames, wave=0, part=1)
     for depth in range(1, last_wave + 1):
         wave = waves[depth]
         wave_frames = round(wave_base_frames + wave_scale_frames * len(wave) ** 0.5)
         reveal_frames = wave_frames * reveal_share
-        wave_start = len(plan)
+        wave_start = len(timeline.frames)
         for index, (number, button, parent) in enumerate(wave):
             events.append((number, button, parent, depth, wave_start + int(index / len(wave) * reveal_frames)))
-        add_frames(wave_frames, wave=depth, part=1 if depth <= 3 else 2, holes=None)
+        add_frames(wave_frames, wave=depth, part=1 if depth <= 3 else 2)
         if depth == 3:
-            add_frames(prelude_hold_frames, wave=depth, part=1, holes=None)
-    add_frames(settle_frames, wave=last_wave, part=2, holes=None)
+            add_frames(prelude_hold_frames, wave=depth, part=1)
+    add_frames(settle_frames, wave=last_wave, part=2)
     for frame in range(hole_frames):
-        plan.append({"wave": last_wave, "part": 2, "holes": frame})
+        add_frames(1, wave=last_wave, part=2, holes=frame)
     add_frames(end_hold_frames, wave=last_wave, part=2, holes=hole_frames)
-
-    examples = []
-    revealed = 0
-    current_example = 0
-    for frame_number, state in enumerate(plan):
-        while revealed < len(events) and events[revealed][4] <= frame_number:
-            revealed += 1
-        state["revealed"] = revealed
-        if frame_number % example_frames == 0 and state["holes"] is None:
-            current_example = revealed - 1
-        examples.append(current_example)
 
     canvas_size = view_size * supersample
     pitch = canvas_size // grid_count
@@ -188,23 +174,16 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
 
     reached_digits, sum_digits, display_digits = 4, len(str(answer)), 4
     counter_gap = 40
-    counter_font = draw.segment_font(draw.segment_font_size((panel_right - panel_left - counter_gap) * supersample, reached_digits + sum_digits))
+    counter_font = movie.digit_font(panel_right - panel_left - counter_gap, reached_digits + sum_digits)
     display_left, display_top, display_width, display_height = panel_left, 170, 420, 130
-    display_font = draw.segment_font(draw.segment_font_size((display_width - 60) * supersample, display_digits))
-    title_font = helpers["get_font"](40 * supersample / 1.5)
-    subtitle_font = helpers["get_font"](20 * supersample / 1.5)
-    label_font = helpers["get_font"](26 * supersample / 1.5)
-    row_font = helpers["get_font"](17 * supersample / 1.5)
-    button_font = helpers["get_font"](20 * supersample / 1.5)
+    display_font = movie.digit_font(display_width - 60, display_digits)
+    label_font = movie.font(26)
+    row_font = movie.font(17)
 
     def button_label(button):
         return button[1:-1].replace("->", "\u2192")
 
-    def scaled(*values):
-        return tuple(value * supersample for value in values)
-
-
-    def draw_buttons(drawer, active_button):
+    def draw_buttons(frame, active_button):
         columns = 3
         button_width, button_height, button_gap = 100, 36, 10
         left_edge = panel_right - columns * button_width - (columns - 1) * button_gap
@@ -213,14 +192,16 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
             left = left_edge + column * (button_width + button_gap)
             top = display_top + row * (button_height + button_gap)
             active = button == active_button
-            drawer.rounded_rectangle(scaled(left, top, left + button_width, top + button_height), 6 * supersample, active_color if active else button_color)
-            drawer.text(scaled(left + button_width / 2, top + button_height / 2), button_label(button), background_color if active else text_color, font=button_font, anchor="mm")
+            frame.box((left, top, left + button_width, top + button_height), active_color if active else button_color, radius=6)
+            frame.text((left + button_width / 2, top + button_height / 2), button_label(button), 20,
+                       background_color if active else text_color, "mm")
 
-    def draw_display(drawer, event, color):
-        drawer.rounded_rectangle(scaled(display_left, display_top, display_left + display_width, display_top + display_height), 14 * supersample, (12, 12, 12), display_edge_color, 3 * supersample)
+    def draw_display(frame, event, color):
+        frame.box((display_left, display_top, display_left + display_width, display_top + display_height),
+                  (12, 12, 12), 14, display_edge_color, 3)
         baseline = (display_top + display_height / 2) * supersample + display_font.size / 2
         pixel_x = (display_left + display_width - 30) * supersample - display_font.getlength("~" * display_digits)
-        draw.draw_segment_digits(drawer, (pixel_x, baseline), None if event is None else event[0], display_digits, display_font, color)
+        draw.draw_segment_digits(frame.drawer, (pixel_x, baseline), None if event is None else event[0], display_digits, display_font, color)
 
     def draw_bars(drawer, counts, current_wave):
         drawer.text(scaled(panel_left, bar_top - 20), "New numbers per press", text_color, font=label_font, anchor="ls")
@@ -248,27 +229,9 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
         delay = (number // grid_count) / grid_count * hole_sweep_frames
         return math.sin(math.pi * draw.fade(frame - delay, 0, hole_frames - hole_sweep_frames))
 
-    baked = 0
-    counts = {depth: 0 for depth in range(last_wave + 1)}
-    total = 0
-    counted = 0
-
-    for frame_number, state in enumerate(plan):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
-        revealed = state["revealed"]
-        while counted < revealed:
-            number, button, parent, depth, reveal_frame = events[counted]
-            counts[depth] += 1
-            total += number
-            counted += 1
-        while baked < revealed and frame_number - events[baked][4] >= cool_frames:
-            base_drawer.rectangle(cell_box(events[baked][0]), wave_colors[events[baked][3]])
-            baked += 1
-
-        canvas = base.copy()
+    def render(frame_number, state, canvas, baked, counted, total, counts, example):
         drawer = ImageDraw.Draw(canvas)
-        for event in events[baked:revealed]:
+        for event in events[baked:counted]:
             drawer.rectangle(cell_box(event[0]), cell_color(event, frame_number))
         if state["holes"] is not None and state["holes"] < hole_frames:
             canvas = Image.blend(canvas, base_black, hole_dim * math.sin(math.pi * state["holes"] / hole_frames))
@@ -278,7 +241,6 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
                 if amount > 0:
                     drawer.rectangle(cell_box(number), draw.blend(dark_cell_color, hole_color, amount * 0.8))
 
-        example = events[examples[frame_number]] if state["holes"] is None and examples[frame_number] > 0 else None
         if example is not None:
             child_x, child_y = cell_center(example[0])
             parent_x, parent_y = cell_center(example[2])
@@ -288,40 +250,56 @@ def draw_factory(buttons, prelude, prelude_answer, found, answer, draw):
             child_box = cell_box(example[0])
             drawer.rectangle((child_box[0] - 4 * supersample, child_box[1] - 4 * supersample, child_box[2] + 4 * supersample, child_box[3] + 4 * supersample), None, active_color, 3 * supersample)
 
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(canvas, (view_left * supersample, view_top * supersample))
+        frame = movie.frame(canvas=canvas)
+        frame_drawer = frame.drawer
 
-        frame_drawer.text(scaled(panel_left, 92), "Day 5: Rhythmic Factory", text_color, font=title_font, anchor="ls")
+        frame.text((panel_left, 92), DAY_DESC, 40, anchor="ls")
         if state["part"] == 1:
             subtitle = "Part 1: every number in at most three presses"
         else:
             subtitle = "Part 2: any number of presses, up to four digits"
-        frame_drawer.text(scaled(panel_left, 132), subtitle, dim_color, font=subtitle_font, anchor="ls")
+        frame.text((panel_left, 132), subtitle, 20, dim_color, "ls")
 
         display_color = draw.blend(wave_colors[example[3]], text_color, 0.35) if example is not None else text_color
-        draw_display(frame_drawer, example, display_color)
-        draw_buttons(frame_drawer, example[1] if example is not None else None)
+        draw_display(frame, example, display_color)
+        draw_buttons(frame, example[1] if example is not None else None)
         caption_y = display_top + display_height + 36
         if example is not None:
             caption = f"{example[2]}  then  [{button_label(example[1])}]  makes  {example[0]}"
-            frame_drawer.text(scaled(panel_left, caption_y), caption, text_color, font=label_font, anchor="ls")
-            frame_drawer.text(scaled(panel_left, caption_y + 26), f"Reached in {example[3]} press{'es' if example[3] > 1 else ''}", dim_color, font=subtitle_font, anchor="ls")
+            frame.text((panel_left, caption_y), caption, 26, text_color, "ls")
+            frame.text((panel_left, caption_y + 26), f"Reached in {example[3]} press{'es' if example[3] > 1 else ''}", 20, dim_color, "ls")
         elif state["holes"] is not None:
-            frame_drawer.text(scaled(panel_left, caption_y), f"{len(holes):,} numbers can never be made", hole_color, font=label_font, anchor="ls")
-            frame_drawer.text(scaled(panel_left, caption_y + 26), f"{len(reached):,} of {grid_count * grid_count:,} can", dim_color, font=subtitle_font, anchor="ls")
+            frame.text((panel_left, caption_y), f"{len(holes):,} numbers can never be made", 26, hole_color, "ls")
+            frame.text((panel_left, caption_y + 26), f"{len(reached):,} of {grid_count * grid_count:,} can", 20, dim_color, "ls")
 
         draw_bars(frame_drawer, counts, state["wave"])
 
-        baseline = (frame_height - view_top) * supersample
-        reached_x = panel_left * supersample
-        sum_x = reached_x + counter_font.getlength("~" * reached_digits) + counter_gap * supersample
-        label_gap = 20 * supersample
-        draw.draw_labeled_counter(frame_drawer, reached_x, baseline, "Reached", label_font, label_gap, counted, reached_digits, counter_font, text_color)
+        baseline = frame_height - view_top
+        sum_x = panel_left + counter_font.getlength("~" * reached_digits) / supersample + counter_gap
+        frame.counter((panel_left, baseline), "Reached", counted, reached_digits, font=counter_font, label_size=26)
         finished = (state["part"] == 1 and total == prelude_answer) or (state["part"] == 2 and total == answer)
         sum_label = "Part 1 sum" if state["part"] == 1 else "Part 2 sum"
-        draw.draw_labeled_counter(frame_drawer, sum_x, baseline, sum_label, label_font, label_gap, total, sum_digits, counter_font, done_color if finished else text_color)
+        frame.counter((sum_x, baseline), sum_label, total, sum_digits, font=counter_font, label_size=26,
+                      color=done_color if finished else text_color)
+        return frame
 
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
+    baked = counted = total = 0
+    counts = {depth: 0 for depth in range(last_wave + 1)}
+    example = None
+    for frame_number, state in enumerate(timeline.frames):
+        while counted < len(events) and events[counted][4] <= frame_number:
+            number, button, parent, depth, reveal_frame = events[counted]
+            counts[depth] += 1
+            total += number
+            counted += 1
+        if state["holes"] is not None:
+            example = None
+        elif frame_number % example_frames == 0 and counted > 1:
+            example = events[counted - 1]
+        while baked < counted and frame_number - events[baked][4] >= cool_frames:
+            base_drawer.rectangle(cell_box(events[baked][0]), wave_colors[events[baked][3]])
+            baked += 1
+        movie.submit(render, frame_number, state, base.copy(), baked, counted, total, counts.copy(), example)
 
 def test(log):
     values = log.decode_values("""

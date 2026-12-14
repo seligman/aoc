@@ -56,18 +56,17 @@ def calc(log, values, mode, draw=None):
     draw_forest(grid, blocks, sweeps, answers, draw)
     return answers[mode]
 
-def draw_forest(grid, blocks, sweeps, answers, draw):
+def draw_forest(grid, blocks, sweeps, answers, movie):
+    import animate as draw
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
     import bisect
-    import colorsys
     import math
     import random
 
-    helpers = draw.get_helpers()
-
-    frame_width, frame_height, supersample = 1920, 1080, 2
-    view_left, view_top, view_size = 40, 40, 1000
-    panel_left, row_height = 1100, 62
+    scaled = movie.scale
+    frame_height, supersample = movie.height, movie.supersample
+    _, view_top, view_size = movie.view
+    panel_left, row_height = movie.panel_left, 62
     start_hold_frames, fog_frames, transition_frames, settle_tail_frames, end_hold_frames = 60, 60, 45, 30, 150
     sweep_frames = {1: 420, 2: 900}
     settle_frames, tree_share = 18, 0.5
@@ -77,21 +76,18 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     bin_width = 5
     part_one_gold_strength, part_two_gold_strength, part_two_blue_strength = 0.8, 0.45, 0.32
 
-    background_color = (0, 0, 0)
+    background_color = movie.background
     ground_color = (6, 13, 8)
     fog_color = (128, 138, 142)
     highlight_color = (255, 255, 255)
-    active_color = (255, 110, 60)
-    done_color = (90, 230, 110)
-    text_color = (255, 255, 255)
-    dim_color = (100, 100, 100)
+    active_color = draw.ACTIVE
+    done_color = draw.DONE
+    text_color = draw.WHITE
+    dim_color = draw.DIM
     ghost_color = (28, 28, 28)
 
-    def hue_color(hue):
-        return tuple(round(value * 255) for value in colorsys.hsv_to_rgb(hue, 0.55, 0.7))
-
-    tree_color = draw.blend(hue_color(0.33), ground_color, 0.25)
-    part_colors = {1: hue_color(0.12), 2: hue_color(0.57)}
+    tree_color = draw.blend(draw.hue(0.33), ground_color, 0.25)
+    part_colors = {1: draw.hue(0.12), 2: draw.hue(0.57)}
 
     canvas_size = view_size * supersample
     tile_size = canvas_size / max(grid.width(), grid.height())
@@ -160,9 +156,8 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             add_frame(part, position, fog_front, part_one_gold_strength if part == 1 else part_two_gold_strength)
         if next_part is not None:
             last_x = sweep_pixel_x(tree_count)
-            for frame in range(1, transition_frames + 1):
-                amount = draw.ease(frame / transition_frames)
-                add_frame(next_part, -1, last_x + (canvas_size + fog_soft * supersample - last_x) * amount, part_one_gold_strength + (part_two_gold_strength - part_one_gold_strength) * amount)
+            for amount in draw.tween(transition_frames, easing=draw.ease):
+                add_frame(next_part, -1, draw.lerp(last_x, canvas_size + fog_soft * supersample, amount), draw.lerp(part_one_gold_strength, part_two_gold_strength, amount))
     for frame in range(settle_tail_frames):
         add_frame(2, tree_count, canvas_size + fog_soft * supersample, part_two_gold_strength)
 
@@ -180,7 +175,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     radius = tree_radius * supersample
     for tree in blocks:
         center_x, center_y = tree_pixels(tree)
-        tree_drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), 255)
+        draw.circle(tree_drawer, (center_x, center_y), radius, 255)
 
     random_source = random.Random(DAY_NUM)
     noise_width = canvas_size + int(len(plan) * fog_drift * supersample) + 1
@@ -231,12 +226,11 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     tallest_bin = max(final_bins)
 
     counter_gap = 40
-    counter_slot = (frame_width - panel_left - view_left - counter_gap) / 2
+    counter_slot = (movie.panel_width - counter_gap) / 2
     counter_digits = max(len(str(answer)) for answer in answers.values())
-    counter_font = draw.segment_font(draw.segment_font_size(counter_slot * supersample, counter_digits))
-    title_font = helpers["get_font"](46 * supersample / 1.5)
-    row_font = helpers["get_font"](row_height * 0.3 * supersample / 1.5)
-    label_font = helpers["get_font"](row_height * 0.45 * supersample / 1.5)
+    counter_font = movie.digit_font(counter_slot, counter_digits)
+    row_font = movie.font(row_height * 0.3)
+    label_font = movie.font(row_height * 0.45)
 
     part_rows = {
         1: ("Part 1: Grid squares", ""),
@@ -244,29 +238,18 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     }
     counter_labels = {1: "Grid squares", 2: "All squares"}
 
-    def scaled(value):
-        return value * supersample
-
-    def draw_panel(frame_drawer, state, counts, bins, fresh_bins):
+    def draw_panel(frame, state, counts, bins, fresh_bins):
+        frame_drawer = frame.drawer
         pixel_x = scaled(panel_left)
-        frame_drawer.text((pixel_x, scaled(view_top)), DAY_DESC, text_color, font=title_font, anchor="la")
+        frame.text((panel_left, view_top), DAY_DESC, 46)
 
         for row, part in enumerate(part_rows):
-            row_top = scaled(view_top + 140 + row * (row_height + 22))
-            swatch = scaled(int(row_height * 0.9))
-            row_left = scaled(panel_left + 30)
-            is_current = part == state["part"]
-            color = text_color if is_current else dim_color
-            if is_current:
-                middle = row_top + swatch / 2
-                draw.draw_step_pointer(frame_drawer, pixel_x, middle, supersample, text_color)
-            frame_drawer.rectangle((row_left, row_top, row_left + swatch, row_top + swatch), part_colors[part] if is_current else draw.blend(part_colors[part], background_color, 0.6))
             title, detail = part_rows[part]
-            frame_drawer.text((row_left + swatch + scaled(20), row_top), title, color, font=label_font, anchor="la")
-            frame_drawer.text((row_left + swatch + scaled(20), row_top + swatch), detail, color, font=row_font, anchor="ld")
+            frame.step_row((panel_left, view_top + 140 + row * (row_height + 22)),
+                           int(row_height * 0.9), part_colors[part], title, part == state["part"], detail=detail)
 
         chart_top, chart_bottom = scaled(view_top + 360), scaled(view_top + 620)
-        chart_width = scaled(frame_width - panel_left - view_left)
+        chart_width = scaled(movie.panel_width)
         bar_pitch = chart_width / bin_count
         frame_drawer.text((pixel_x, chart_top - scaled(30)), "Squares found", text_color, font=label_font, anchor="ls")
         frame_drawer.line((pixel_x, chart_bottom + scaled(2), pixel_x + chart_width, chart_bottom + scaled(2)), ghost_color, width=scaled(2))
@@ -289,11 +272,11 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         pairs_text = f"Pairs tested  {pairs_tested:,} of {total_pairs:,}"
         frame_drawer.text((pixel_x, scaled(view_top + 700)), pairs_text, text_color if 0 < pairs_tested < total_pairs else dim_color, font=label_font, anchor="la")
 
-        baseline = scaled(frame_height - view_top)
         for slot, part in enumerate(counter_labels):
-            slot_x = pixel_x + scaled(slot * (counter_slot + counter_gap))
+            slot_x = panel_left + slot * (counter_slot + counter_gap)
             digits = len(str(answers[part]))
-            draw.draw_labeled_counter(frame_drawer, slot_x, baseline, counter_labels[part], label_font, scaled(20), counts[part], digits, counter_font, done_color if counts[part] == answers[part] else text_color)
+            frame.counter((slot_x, frame_height - view_top), counter_labels[part], counts[part], digits,
+                          font=counter_font, color=done_color if counts[part] == answers[part] else text_color)
 
     all_squares = sorted((square for found in squares.values() for square in found), key=lambda square: square["frame"])
     counts = {part: 0 for part in squares}
@@ -301,8 +284,8 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
     found_index, settled_index = 0, 0
     recent = []
 
-    def tinted_mask(part, strength):
-        return outline_masks[part].point(lambda value: round(value * strength))
+    def tinted_mask(mask, strength):
+        return mask.point(lambda value: round(value * strength))
 
     def draw_marker(drawer, state):
         if not (0 <= state["position"] < tree_count):
@@ -312,9 +295,9 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
         sweep_x = sweep_pixel_x(state["position"])
         drawer.line((sweep_x, 0, sweep_x, canvas_size), draw.blend(active_color, background_color, 0.5), width=supersample)
         radius = scaled(marker_radius)
-        drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), active_color, background_color, supersample)
+        draw.circle(drawer, (center_x, center_y), radius, active_color, background_color, supersample)
 
-    def draw_recent(drawer, frame_number):
+    def draw_recent(drawer, frame_number, recent):
         for square in recent:
             age = draw.fade(frame_number - square["frame"], 0, settle_frames)
             color = draw.blend(highlight_color, square_color(square), age)
@@ -324,7 +307,7 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             for corner in recent[-1]["corners"]:
                 center_x, center_y = tree_pixels(corner)
                 radius = scaled(corner_radius)
-                drawer.ellipse((center_x - radius, center_y - radius, center_x + radius, center_y + radius), None, highlight_color, supersample * 2)
+                draw.circle(drawer, (center_x, center_y), radius, None, highlight_color, supersample * 2)
 
     def save_scene(frame_number, state):
         nonlocal found_index, settled_index
@@ -341,18 +324,20 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             recent.remove(all_squares[settled_index])
             settled_index += 1
 
+        masks = {part: mask.copy() for part, mask in outline_masks.items()}
+        movie.submit(render, frame_number, state, masks, recent.copy(), counts.copy(),
+                     {kind: values.copy() for kind, values in bins.items()})
+
+    def render(frame_number, state, masks, recent, counts, bins):
         canvas = forest.copy()
-        canvas.paste(part_colors[1], (0, 0, canvas_size, canvas_size), tinted_mask(1, state["gold_strength"]))
-        canvas.paste(part_colors[2], (0, 0, canvas_size, canvas_size), tinted_mask(2, part_two_blue_strength))
+        canvas.paste(part_colors[1], (0, 0, canvas_size, canvas_size), tinted_mask(masks[1], state["gold_strength"]))
+        canvas.paste(part_colors[2], (0, 0, canvas_size, canvas_size), tinted_mask(masks[2], part_two_blue_strength))
         canvas.paste(tree_color, (0, 0, canvas_size, canvas_size), tree_mask)
         if state["fog_front"] < canvas_size:
             canvas = Image.composite(fog_solid, canvas, fog_mask(frame_number, state["fog_front"]))
         drawer = ImageDraw.Draw(canvas)
-        draw_recent(drawer, frame_number)
+        draw_recent(drawer, frame_number, recent)
         draw_marker(drawer, state)
-
-        frame, frame_drawer = helpers["new_frame"](frame_width * supersample, frame_height * supersample, background_color)
-        frame.paste(canvas, (scaled(view_left), scaled(view_top)))
 
         fresh_bins = {kind: {} for kind in (1, 2)}
         for square in recent:
@@ -360,19 +345,18 @@ def draw_forest(grid, blocks, sweeps, answers, draw):
             if kind is not None:
                 bin_index = side_bin(square)
                 fresh_bins[kind][bin_index] = max(fresh_bins[kind].get(bin_index, 0), 1 - draw.fade(frame_number - square["frame"], 0, settle_frames))
-        draw_panel(frame_drawer, state, counts, bins, fresh_bins)
+        frame = movie.frame(canvas=canvas)
+        draw_panel(frame, state, counts, bins, fresh_bins)
 
-        helpers["save_frame"](frame.reduce(supersample), frame_drawer)
+        return frame
 
     save_scene(0, plan[0])
-    helpers["copy_last_frame"](start_hold_frames - 1)
+    movie.hold(start_hold_frames - 1)
     for frame_number in range(start_hold_frames, len(plan)):
-        if frame_number % 100 == 0:
-            print(f"Working on frame {frame_number} of {len(plan)}...")
         save_scene(frame_number, plan[frame_number])
     if counts != answers:
         raise Exception("The counters don't match the answers!")
-    helpers["copy_last_frame"](end_hold_frames)
+    movie.hold(end_hold_frames)
 
 def test(log):
     values = log.decode_values("""
